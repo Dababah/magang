@@ -615,31 +615,27 @@ export function NewStatementForm({
 
             {statementId !== null && (
               <section className="new-statement-success">
-                <div aria-hidden="true">✓</div>
+                <div className="success-badge">
+                  <span aria-hidden="true">✓</span>
+                </div>
                 <h2>Pernyataan berhasil dibuat</h2>
                 <p>
                   Pengajuan telah dikirim untuk persetujuan dengan tanda tangan
                   online.
                 </p>
-                <p>
+                <p className="success-ref">
                   No. Ref: <strong>{statementNoRef}</strong>
                 </p>
-                {error && (
-                  <p className="new-statement-error" role="alert">
-                    {error}
-                  </p>
-                )}
                 <div className="new-statement-success-actions">
                   <button
                     className="secondary-button"
                     disabled={checkingStatement}
                     type="button"
                     onClick={() => void handleCreateAnother()}>
-                    {checkingStatement
-                      ? "Memeriksa status..."
-                      : "Buat pengajuan baru"}
+                    {checkingStatement ? "Memeriksa status..." : "Buat pengajuan baru"}
                   </button>
                   <button
+                    className="primary-button"
                     type="button"
                     onClick={() => {
                       router.push("/statements?success=1");
