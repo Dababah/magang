@@ -43,7 +43,9 @@ export function BottomTabBar({ pathname, role, onOpenSearch }: BottomTabBarProps
             {item.href === "/statements"
               ? "Pernyataan"
               : item.href === "/approvals"
-                ? "Setuju"
+                ? role === "ADMIN_TI"
+                  ? "Verifikasi TI"
+                  : "Setuju"
                 : item.href === "/archive"
                   ? "Arsip"
                   : item.label}

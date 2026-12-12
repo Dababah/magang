@@ -85,7 +85,7 @@ export function FigmaPortalShell({
       icon: "file",
     },
     ...(role !== "PEKERJA"
-      ? [{ href: "/approvals", label: "Persetujuan", icon: "check" }]
+      ? [{ href: "/approvals", label: role === "ADMIN_TI" ? "Verifikasi TI" : "Persetujuan", icon: "check" }]
       : []),
     { href: "/archive", label: "Daftar Arsip", icon: "archive" },
     ...(role === "SUPER_ADMIN"
@@ -213,7 +213,7 @@ export function FigmaPortalShell({
               <Link
                 className="notification"
                 href="/approvals"
-                aria-label={`Kotak persetujuan, ${pendingCount} menunggu`}
+                aria-label={`Kotak ${role === "ADMIN_TI" ? "verifikasi TI" : "persetujuan"}, ${pendingCount} menunggu`}
               >
                 <Icon name="bell" size={20} />
                 {pendingCount > 0 && <i />}

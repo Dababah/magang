@@ -14,7 +14,7 @@ type ApprovalItem = {
   tanggal: string;
 };
 
-export function ApprovalQueue({ items }: { items: ApprovalItem[] }) {
+export function ApprovalQueue({ items, role }: { items: ApprovalItem[]; role: string }) {
   const router = useRouter();
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
@@ -69,8 +69,6 @@ export function ApprovalQueue({ items }: { items: ApprovalItem[] }) {
       {items.map((item) => {
         const isPending = pendingId === item.id;
         const stage = item.status === "DIAJUKAN" ? "Tahap atasan" : "Tahap TI";
-
-        return (
           <article className="approval-card" key={item.id}>
             <header className="approval-card-header">
               <div>
