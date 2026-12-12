@@ -2,10 +2,74 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { FormEvent, useState } from "react";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
-import { useRef } from "react";
+import { getStatementTerms } from "@/lib/statement-terms";
+
+const DEFAULT_WORK_AREA = "Daop 6 Yogyakarta";
+const CUSTOM_WORK_AREA = "__CUSTOM__";
+const WORK_AREA_GROUPS = [
+  { label: "Kantor Pusat", options: ["Kantor Pusat Bandung"] },
+  {
+    label: "Daop (Daerah Operasi)",
+    options: [
+      "Daop 1 Jakarta",
+      "Daop 2 Bandung",
+      "Daop 3 Cirebon",
+      "Daop 4 Semarang",
+      "Daop 5 Purwokerto",
+      DEFAULT_WORK_AREA,
+      "Daop 7 Madiun",
+      "Daop 8 Surabaya",
+      "Daop 9 Jember",
+    ],
+  },
+  {
+    label: "Divre (Divisi Regional)",
+    options: [
+      "Divre I Sumatera Utara (Medan)",
+      "Divre II Sumatera Barat (Padang)",
+      "Divre III Palembang",
+      "Divre IV Tanjungkarang (Lampung)",
+    ],
+  },
+  {
+    label: "Balai Yasa",
+    options: [
+      "Balai Yasa Manggarai",
+      "Balai Yasa Yogyakarta",
+      "Balai Yasa Tegal",
+      "Balai Yasa Surabaya Gubeng",
+      "Balai Yasa Lahat",
+      "Balai Yasa Pulubrayan",
+    ],
+  },
+] as const;
+const KNOWN_WORK_AREAS = new Set<string>(
+  WORK_AREA_GROUPS.flatMap((group) => group.options),
+);
+
+function parseStatementTerms(text: string) {
+  const entries: { marker: string; content: string }[] = [];
+
+  for (const line of text.trim().split(/\r?\n/)) {
+    const match = line.match(/^[ \t]*([a-d])\.\s*(.*)$/i);
+    if (match) {
+      entries.push({
+        marker: `${match[1].toLowerCase()}.`,
+        content: match[2].trim(),
+      });
+    } else if (line.trim()) {
+      const previous = entries[entries.length - 1];
+      if (previous) previous.content += ` ${line.trim()}`;
+      else entries.push({ marker: "", content: line.trim() });
+    }
+  }
+
+  return entries;
+}
 
 type EmployeeSnapshot = {
   namaLengkap: string;
@@ -27,54 +91,146 @@ export function NewStatementForm({
   employee,
   formVersion,
   unavailable,
+  formattedToday,
+  statementDate,
 }: {
   employee: EmployeeSnapshot | null;
   formVersion: FormVersion | null;
   unavailable: boolean;
+  formattedToday: string;
+  statementDate: string;
 }) {
   const router = useRouter();
   const [alasan, setAlasan] = useState("");
-  // Untuk akun demo lokal, data identitas diisi lewat placeholder, bukan value
-  // terisi, agar user tinggal mengetik (seperti field Alasan).
-  const isDemoEmployee =
-    employee?.namaLengkap?.startsWith("Contoh Lokal") ?? false;
-  const [namaLengkap, setNamaLengkap] = useState(
-    isDemoEmployee ? "" : (employee?.namaLengkap ?? ""),
-  );
-  const [nipp, setNipp] = useState(
-    isDemoEmployee ? "" : (employee?.nipp ?? ""),
-  );
-  const [jabatan, setJabatan] = useState(
-    isDemoEmployee ? "" : (employee?.jabatan ?? ""),
+  const namaLengkap = employee?.namaLengkap ?? "";
+  const nipp = employee?.nipp ?? "";
+  const jabatan = employee?.jabatan ?? "";
+  const masterTempatKedudukan = employee?.tempatKedudukan.trim() ?? "";
+  const employeeBusinessArea = employee?.businessArea.trim() ?? "";
+  const initialWorkArea =
+    masterTempatKedudukan && KNOWN_WORK_AREAS.has(masterTempatKedudukan)
+      ? masterTempatKedudukan
+      : masterTempatKedudukan
+        ? CUSTOM_WORK_AREA
+        : employeeBusinessArea && KNOWN_WORK_AREAS.has(employeeBusinessArea)
+          ? employeeBusinessArea
+          : DEFAULT_WORK_AREA;
+  const [selectedWorkArea, setSelectedWorkArea] = useState(initialWorkArea);
+  const [customWorkArea, setCustomWorkArea] = useState(
+    masterTempatKedudukan && !KNOWN_WORK_AREAS.has(masterTempatKedudukan)
+      ? masterTempatKedudukan
+      : "",
   );
   const [tempatKedudukan, setTempatKedudukan] = useState(
-    isDemoEmployee ? "" : (employee?.tempatKedudukan ?? ""),
+    masterTempatKedudukan ||
+      (initialWorkArea === CUSTOM_WORK_AREA ? customWorkArea : initialWorkArea),
   );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkingStatement, setCheckingStatement] = useState(false);
   const [statementId, setStatementId] = useState<number | null>(null);
   const [statementNoRef, setStatementNoRef] = useState<string | null>(null);
   const sigCanvas = useRef<SignatureCanvas>(null);
+  const identityFields = [
+    {
+      id: "namaLengkap",
+      label: "Nama Lengkap",
+      value: namaLengkap,
+      minLength: 3,
+      maxLength: 120,
+      pattern: "(?:[A-Za-zÀ-ÿ'.\\s]|-)+",
+      title: "Nama hanya boleh berisi huruf, spasi, titik, apostrof, atau tanda hubung",
+    },
+    {
+      id: "nipp",
+      label: "NIPP",
+      value: nipp,
+      minLength: 5,
+      maxLength: 12,
+      pattern: "[0-9]{5,12}",
+      inputMode: "numeric" as const,
+      title: "NIPP harus berupa 5-12 digit angka",
+    },
+    {
+      id: "jabatan",
+      label: "Jabatan",
+      value: jabatan,
+      minLength: 2,
+      maxLength: 120,
+    },
+  ];
 
-  const today = new Date();
-  const formattedToday = new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  }).format(today);
-  const dateParts = new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  }).formatToParts(today);
-  const statementDate = `${dateParts.find((part) => part.type === "day")?.value} bulan ${dateParts.find((part) => part.type === "month")?.value} tahun ${dateParts.find((part) => part.type === "year")?.value}`;
+  const isCustomWorkArea = selectedWorkArea === CUSTOM_WORK_AREA;
+  const isDefaultWorkArea =
+    selectedWorkArea === DEFAULT_WORK_AREA &&
+    !masterTempatKedudukan &&
+    !employeeBusinessArea;
+  const workAreaBadge = isCustomWorkArea
+    ? "Custom"
+    : isDefaultWorkArea
+      ? `Default: ${DEFAULT_WORK_AREA}`
+      : "Wilayah pilihan";
+
+  const termsText = getStatementTerms(formVersion?.teksKetentuan);
+  const statementTerms = parseStatementTerms(termsText);
+
+  async function handleCreateAnother() {
+    if (statementId === null || checkingStatement) return;
+    setCheckingStatement(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/statements/${statementId}`, {
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (response.status === 404) {
+        setStatementId(null);
+        setStatementNoRef(null);
+        setAlasan("");
+        setSelectedWorkArea(initialWorkArea);
+        setCustomWorkArea(
+          masterTempatKedudukan && !KNOWN_WORK_AREAS.has(masterTempatKedudukan)
+            ? masterTempatKedudukan
+            : "",
+        );
+        setTempatKedudukan(
+          masterTempatKedudukan ||
+            (initialWorkArea === CUSTOM_WORK_AREA ? "" : initialWorkArea),
+        );
+        setError("");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          result.error ?? "Status pengajuan sebelumnya belum dapat diperiksa.",
+        );
+      }
+
+      setError(
+        `Pengajuan ${statementNoRef ?? "sebelumnya"} masih tercatat. Periksa statusnya sebelum membuat pengajuan lain.`,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Status pengajuan belum dapat diperiksa. Silakan coba lagi.",
+      );
+    } finally {
+      setCheckingStatement(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading || statementId !== null) return;
     setError("");
+    const signature = sigCanvas.current;
+    if (!signature || signature.isEmpty()) {
+      setError("Tanda tangan wajib diisi.");
+      return;
+    }
     setLoading(true);
     try {
       const response = await fetch("/api/statements", {
@@ -83,11 +239,12 @@ export function NewStatementForm({
         body: JSON.stringify({
           alasan,
           formVersionId: formVersion?.id,
-          namaLengkap,
-          nipp,
-          jabatan,
-          tempatKedudukan,
-          tandaTanganBase64: sigCanvas.current?.toDataURL(),
+          tempatKedudukan:
+            tempatKedudukan.trim() ||
+            masterTempatKedudukan ||
+            employeeBusinessArea ||
+            DEFAULT_WORK_AREA,
+          tandaTanganBase64: signature.toDataURL(),
         }),
       });
       const result = await response.json();
@@ -116,324 +273,385 @@ export function NewStatementForm({
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 md:p-8">
-      <header className="mb-8 flex items-center justify-between">
-        <Link className="flex items-center gap-2" href="/">
+    <div className="new-statement-page">
+      <header className="new-statement-topbar">
+        <Link className="new-statement-brand" href="/">
           <Image
             src="/assets/kai-logo-official.png"
             alt="KAI"
-            className="h-10 w-auto"
             width={100}
             height={50}
+            priority
           />
         </Link>
-        <Link
-          className="text-sm font-medium text-slate-600 hover:text-orange-600"
-          href="/statements">
+        <Link className="new-statement-back" href="/statements">
           Kembali ke pernyataan
         </Link>
       </header>
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-6">
-          <nav className="mb-2 flex gap-2 text-sm text-slate-500">
-            <Link href="/" className="hover:text-orange-600">
-              Ringkasan
-            </Link>
-            <span>/</span>
-            <Link href="/statements" className="hover:text-orange-600">
-              Pernyataan saya
-            </Link>
-            <span>/</span>
-            <strong className="text-slate-900">Pengajuan baru</strong>
-          </nav>
-          <h1 className="text-3xl font-bold text-slate-900">Buat pernyataan</h1>
-          <p className="text-slate-600">
-            Periksa data dan ketentuan sebelum mengirim pengajuan.
-          </p>
+
+      <div className="new-statement-content">
+        <nav className="new-statement-breadcrumbs" aria-label="Breadcrumb">
+          <Link href="/">Ringkasan</Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/statements">Pernyataan saya</Link>
+          <span aria-hidden="true">/</span>
+          <strong>Pengajuan baru</strong>
+        </nav>
+        <div className="new-statement-heading">
+          <h1>Buat pernyataan</h1>
+          <p>Periksa data dan isi formulir sesuai dokumen yang akan diterbitkan.</p>
         </div>
+
         {unavailable || !employee || !formVersion ? (
-          <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Pengajuan belum dapat dibuat
-            </h2>
-            <p className="mt-2 text-slate-600">
+          <section className="new-statement-unavailable">
+            <h2>Pengajuan belum dapat dibuat</h2>
+            <p>
               Data pekerja, wilayah aktif, atau formulir aktif belum tersedia.
               Hubungi administrator wilayah untuk pemeriksaan data.
             </p>
-            <Link
-              className="mt-4 inline-block rounded-lg bg-orange-600 px-4 py-2 text-white hover:bg-orange-700"
-              href="/statements">
-              Kembali ke pernyataan
-            </Link>
+            <Link href="/statements">Kembali ke pernyataan</Link>
           </section>
-        ) : statementId !== null ? null : (
-          <form
-            className="space-y-6"
-            onSubmit={handleSubmit}>
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <header className="flex items-center justify-between border-b border-slate-100 bg-slate-50 p-6">
-                <Image
-                  src="/assets/kai-logo-official.png"
-                  alt="PT Kereta Api Indonesia (Persero)"
-                  width={112}
-                  height={48}
-                />
-                <div className="text-right text-xs text-slate-600">
-                  <p className="font-bold text-slate-900">
-                    PT KERETA API INDONESIA (PERSERO)
-                  </p>
-                  <p>SISTEM INFORMASI</p>
-                  <p className="font-bold text-slate-900">
-                    FORMULIR SURAT PERNYATAAN PEKERJA
-                  </p>
-                </div>
-              </header>
+        ) : (
+          <>
+            {statementId === null && (
+              <form className="new-statement-form" onSubmit={handleSubmit}>
+                <article className="statement-paper" aria-label="Pratinjau surat pernyataan">
+                  <header className="statement-paper-header">
+                    <div className="statement-paper-logo">
+                      <Image
+                        src="/assets/kai-logo-official.png"
+                        alt="PT Kereta Api Indonesia (Persero)"
+                        width={100}
+                        height={45}
+                      />
+                      <span>TERBATAS</span>
+                    </div>
+                    <div className="statement-paper-title">
+                      <strong>PT KERETA API INDONESIA</strong>
+                      <strong>(PERSERO)</strong>
+                      <span>SISTEM INFORMASI</span>
+                      <strong>FORMULIR SURAT PERNYATAAN</strong>
+                      <strong>PEKERJA</strong>
+                    </div>
+                    <div className="statement-paper-version">
+                      {[
+                        ["Nomor", formVersion.nomorDokumen],
+                        ["Tanggal Terbit", formVersion.tanggalTerbit],
+                        ["Versi", formVersion.versi],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <span>{label}</span>
+                          <strong>{value}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </header>
 
-              <div className="grid grid-cols-2 gap-4 border-b border-slate-100 p-6 text-sm">
-                <div>
-                  <p className="text-slate-500">Nomor</p>
-                  <p className="font-medium">{formVersion.nomorDokumen}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500">Tanggal terbit</p>
-                  <p className="font-medium">{formVersion.tanggalTerbit}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500">Versi</p>
-                  <p className="font-medium">{formVersion.versi}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500">No. Ref</p>
-                  <p className="font-medium text-orange-600">
-                    Terbit setelah pengajuan
-                  </p>
-                </div>
-              </div>
+                  <section className="statement-paper-metadata" aria-label="Data dokumen">
+                    {[
+                      ["No. Ref", "Terbit setelah pengajuan"],
+                      ["Tanggal", formattedToday],
+                      ["Business Area", employee.businessArea],
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <span>{label}</span>
+                        <strong>{value}</strong>
+                      </div>
+                    ))}
+                  </section>
 
-              <div className="p-6 space-y-6">
-                <p className="text-slate-700">Pada hari ini, tanggal {statementDate}.</p>
-                <p className="text-slate-700">
-                  Dengan ini, saya yang bertandatangan di bawah ini:
-                </p>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500">
-                      Nama Lengkap
-                    </label>
-                    <input
-                      className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-orange-500 focus:ring-orange-500"
-                      value={namaLengkap}
-                      onChange={(e) => setNamaLengkap(e.target.value)}
-                      required
-                      minLength={3}
-                      maxLength={120}
-                      pattern="[A-Za-zÀ-ÿ'.\s]+"
-                      placeholder="Nama lengkap Anda"
-                      title="Nama hanya boleh berisi huruf (boleh ada spasi, titik, dan tanda hubung)"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500">
-                      NIPP
-                    </label>
-                    <input
-                      className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-orange-500 focus:ring-orange-500"
-                      value={nipp}
-                      onChange={(e) => setNipp(e.target.value)}
-                      required
-                      pattern="\d{1,10}"
-                      title="NIPP harus berupa 1-10 digit angka"
-                      inputMode="numeric"
-                      placeholder="NIPP Anda"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500">
-                      Jabatan
-                    </label>
-                    <input
-                      className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-orange-500 focus:ring-orange-500"
-                      value={jabatan}
-                      onChange={(e) => setJabatan(e.target.value)}
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      placeholder="Jabatan Anda"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500">
-                      Lokasi
-                    </label>
-                    <select
-                      className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-orange-500 focus:ring-orange-500"
-                      value={tempatKedudukan}
-                      onChange={(e) => setTempatKedudukan(e.target.value)}
-                      required>
-                      <option value="" disabled>
-                        Pilih DAOP / wilayah kerja Anda
-                      </option>
-                      <option value="DAOP 1 Jakarta">DAOP 1 Jakarta</option>
-                      <option value="DAOP 3 Surabaya">DAOP 3 Surabaya</option>
-                      <option value="DAOP 4 Semarang">DAOP 4 Semarang</option>
-                      <option value="DAOP 5 Bandung">DAOP 5 Bandung</option>
-                      <option value="DAOP 6 Yogyakarta">
-                        DAOP 6 Yogyakarta
-                      </option>
-                      <option value="Divre I Jawa Barat">
-                        Divre I Jawa Barat
-                      </option>
-                      <option value="Divre II Jawa Tengah">
-                        Divre II Jawa Tengah
-                      </option>
-                      <option value="Divre III Jawa Timur">
-                        Divre III Jawa Timur
-                      </option>
-                      <option value="Contoh Lokal - Area Operasional">
-                        Contoh Lokal - Area Operasional
-                      </option>
-                    </select>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Diambil dari data wilayah kerja Anda
+                  <div className="statement-paper-body">
+                    <p className="statement-paper-date">
+                      Pada hari ini, tanggal {statementDate}.
                     </p>
-                  </div>
-                </div>
-                <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700 border border-slate-100">
-                  Menyatakan tidak bersedia dilaksanakan install/uninstall
-                  perangkat lunak dan bersedia menanggung segala konsekuensinya
-                  baik secara finansial maupun hukum sesuai peraturan
-                  perundangan yang berlaku.
-                </p>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700" htmlFor="alasan">
-                    Alasan:
-                  </label>
-                  <textarea
-                    id="alasan"
-                    className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm focus:border-orange-500 focus:ring-orange-500"
-                    maxLength={5000}
-                    minLength={10}
-                    onChange={(event) => setAlasan(event.target.value)}
-                    placeholder="Tuliskan alasan pernyataan Anda..."
-                    required
-                    rows={5}
-                    value={alasan}
-                  />
-                  <p className="mt-1 text-xs text-slate-500">
-                    {alasan.length}/5.000 karakter
-                  </p>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-100 pt-6">
-                  <p className="text-sm text-slate-600">
-                    {tempatKedudukan}, {formattedToday}
-                  </p>
-                  <div className="text-center">
-                    <p className="text-sm font-medium text-slate-900">Pekerja</p>
-                    <div className="my-2 rounded-lg border border-dashed border-slate-300 bg-white p-1">
-                      <SignatureCanvas
-                        ref={sigCanvas}
-                        canvasProps={{
-                          width: 200,
-                          height: 80,
-                          className: "signature-canvas",
-                        }}
+                    <p>Dengan ini, saya yang bertandatangan di bawah ini:</p>
+
+                    <div className="statement-paper-identity">
+                      {identityFields.map((field) => (
+                        <div
+                          className="statement-paper-identity-row"
+                          key={field.id}>
+                          <span>{field.label}</span>
+                          <span aria-hidden="true">:</span>
+                          <div
+                            className={`statement-floating-field ${field.value ? "has-value" : ""}`}>
+                            <input
+                              id={field.id}
+                              inputMode={"inputMode" in field ? field.inputMode : undefined}
+                              maxLength={field.maxLength}
+                              minLength={field.minLength}
+                              pattern={"pattern" in field ? field.pattern : undefined}
+                              placeholder=" "
+                              required
+                              title={field.title}
+                              value={field.value}
+                            />
+                            <label htmlFor={field.id}>{field.label}</label>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="statement-paper-identity-row statement-paper-location-row">
+                        <span>Lokasi</span>
+                        <span aria-hidden="true">:</span>
+                        <div className="statement-paper-work-area">
+                          <select
+                            id="tempatKedudukan"
+                            aria-label="Wilayah kerja"
+                            value={selectedWorkArea}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setSelectedWorkArea(value);
+                              setTempatKedudukan(
+                                value === CUSTOM_WORK_AREA
+                                  ? customWorkArea || masterTempatKedudukan
+                                  : value,
+                              );
+                            }}
+                            required
+                            title="Pilih wilayah kerja atau masukkan wilayah lainnya">
+                            {WORK_AREA_GROUPS.map((group) => (
+                              <optgroup label={group.label} key={group.label}>
+                                {group.options.map((area) => (
+                                  <option value={area} key={area}>
+                                    {area}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                            {masterTempatKedudukan &&
+                            !KNOWN_WORK_AREAS.has(masterTempatKedudukan) ? (
+                              <optgroup label="Wilayah saat ini">
+                                <option value={CUSTOM_WORK_AREA}>
+                                  {masterTempatKedudukan}
+                                </option>
+                              </optgroup>
+                            ) : null}
+                            {employeeBusinessArea &&
+                            !KNOWN_WORK_AREAS.has(employeeBusinessArea) &&
+                            employeeBusinessArea !== masterTempatKedudukan ? (
+                              <optgroup label="Business area master">
+                                <option value={CUSTOM_WORK_AREA}>
+                                  {employeeBusinessArea}
+                                </option>
+                              </optgroup>
+                            ) : null}
+                            <optgroup label="Lainnya">
+                              <option value={CUSTOM_WORK_AREA}>
+                                Custom / Wilayah Kerja Lainnya
+                              </option>
+                            </optgroup>
+                          </select>
+
+                          {isCustomWorkArea && (
+                            <div
+                              className={`statement-floating-field statement-floating-field--compact ${
+                                customWorkArea ? "has-value" : ""
+                              }`}>
+                              <input
+                                id="customTempatKedudukan"
+                                minLength={2}
+                                maxLength={120}
+                                placeholder=" "
+                                required
+                                value={customWorkArea}
+                                onChange={(event) => {
+                                  setCustomWorkArea(event.target.value);
+                                  setTempatKedudukan(event.target.value);
+                                }}
+                              />
+                              <label htmlFor="customTempatKedudukan">
+                                Wilayah kerja lainnya
+                              </label>
+                            </div>
+                          )}
+
+                          <div
+                            className="statement-work-area-summary"
+                            aria-live="polite">
+                            <div>
+                              <strong>
+                                {tempatKedudukan || "Silakan pilih wilayah kerja"}
+                              </strong>
+                              <span
+                                className={`statement-work-area-badge ${
+                                  isCustomWorkArea
+                                    ? "is-custom"
+                                    : isDefaultWorkArea
+                                      ? "is-default"
+                                      : ""
+                                }`}>
+                                {workAreaBadge}
+                              </span>
+                            </div>
+                            <small>
+                              Business Area: {employee.businessArea} · Tanggal
+                              surat: {formattedToday}
+                            </small>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="statement-paper-declaration">
+                      menyatakan tidak bersedia dilaksanakan install/uninstall
+                      perangkat lunak dan bersedia menanggung segala
+                      konsekuensinya baik secara finansial maupun hukum sesuai
+                      peraturan perundangan yang berlaku.
+                    </p>
+
+                    <div className="statement-paper-reason">
+                      <div
+                        className={`statement-floating-field statement-floating-field--textarea ${alasan ? "has-value" : ""}`}>
+                        <textarea
+                          id="alasan"
+                          maxLength={5000}
+                          minLength={10}
+                          onChange={(event) => setAlasan(event.target.value)}
+                          placeholder=" "
+                          required
+                          rows={6}
+                          value={alasan}
+                        />
+                        <label htmlFor="alasan">Alasan pernyataan</label>
+                      </div>
+                      <div className="statement-paper-reason-meta">
+                        <small>Alasan ini dicetak pada dokumen PDF.</small>
+                        <span aria-live="polite">
+                          {alasan.length.toLocaleString("id-ID")} / 5.000
+                          karakter
+                        </span>
+                      </div>
+                      <progress
+                        className="statement-paper-reason-progress"
+                        aria-label="Jumlah karakter alasan"
+                        max={5000}
+                        value={alasan.length}
                       />
                     </div>
-                    <button
-                      type="button"
-                      className="text-xs text-orange-600 hover:underline"
-                      onClick={() => sigCanvas.current?.clear()}>
-                      Hapus Tanda Tangan
-                    </button>
-                    <div className="mt-2 text-sm">
-                      <p className="font-bold text-slate-900">{employee.namaLengkap}</p>
-                      <p className="text-slate-600">NIPP. {employee.nipp}</p>
+
+                    <p className="statement-paper-closing">
+                      Demikian, surat pernyataan ini dibuat.
+                    </p>
+                    <p className="statement-paper-place">
+                      {tempatKedudukan}, {formattedToday}
+                    </p>
+
+                    <div
+                      className="statement-paper-signature"
+                      aria-label="Tanda tangan pekerja">
+                      <div aria-hidden="true" />
+                      <div className="statement-paper-signature-worker">
+                        <div className="statement-signature-title">
+                          <strong>Pekerja</strong>
+                          <button
+                            type="button"
+                            onClick={() => sigCanvas.current?.clear()}>
+                            Hapus tanda tangan
+                          </button>
+                        </div>
+                        <div className="statement-signature-pad">
+                          <SignatureCanvas
+                            ref={sigCanvas}
+                            canvasProps={{
+                              width: 280,
+                              height: 65,
+                              className: "signature-canvas",
+                              "aria-label": "Area tanda tangan pekerja",
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <strong>{namaLengkap || "Nama lengkap"}</strong>
+                          <span>NIPP</span>
+                          <strong>{nipp || "NIPP"}</strong>
+                        </div>
+                      </div>
                     </div>
                   </div>
+
+                  <section className="statement-paper-terms">
+                    <h2>Ketentuan Perusahaan dan Peraturan Perundang-undangan:</h2>
+                    <div className="statement-paper-term-list">
+                      {statementTerms.map((term, index) => (
+                        <div
+                          className="statement-paper-term"
+                          key={`${term.marker}-${index}`}>
+                          <span>{term.marker}</span>
+                          <p>
+                            {term.content
+                              .split(/(DILARANG)/gi)
+                              .map((part, partIndex) =>
+                                part.toUpperCase() === "DILARANG" ? (
+                                  <strong key={partIndex}>{part}</strong>
+                                ) : (
+                                  <span key={partIndex}>{part}</span>
+                                ),
+                              )}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </article>
+
+                {error && (
+                  <p className="new-statement-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <div className="new-statement-actions">
+                  <Link href="/statements">Batal</Link>
+                  <button disabled={loading} type="submit">
+                    {loading ? "Mengirim..." : "Kirim pernyataan"}
+                  </button>
                 </div>
-              </div>
-              <div className="bg-slate-50 p-6 border-t border-slate-100">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Ketentuan Perusahaan dan Peraturan Perundang-undangan:
-                </h3>
-                <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-slate-600">
-                  <li>
-                    Semua perangkat keras yang digunakan dalam rangka dinas bagi
-                    pekerja di PT Kereta Api Indonesia (Persero) merupakan milik
-                    Perusahaan dan harus terinstall perangkat lunak yang
-                    berlisensi milik Perusahaan.
-                  </li>
-                  <li>
-                    Pekerja <strong>DILARANG</strong> melakukan instalasi
-                    perangkat lunak tidak berlisensi atau bajakan pada perangkat
-                    keras Perusahaan.
-                  </li>
-                  <li>
-                    Penggunaan perangkat lunak tidak berlisensi atau bajakan
-                    dapat membawa virus atau malware yang menimbulkan risiko
-                    keamanan.
-                  </li>
-                  <li>
-                    Pelanggaran terhadap penggunaan perangkat lunak tidak
-                    berlisensi atau bajakan dapat berakibat sanksi hukum.
-                  </li>
-                </ol>
-              </div>
-            </section>
-
-            {error && (
-              <p className="rounded-lg bg-red-50 p-4 text-sm text-red-600" role="alert">
-                {error}
-              </p>
+              </form>
             )}
-            <div className="flex justify-end gap-4">
-              <Link
-                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-                href="/statements">
-                Batal
-              </Link>
-              <button
-                className="rounded-lg bg-orange-600 px-6 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-                disabled={loading}
-                type="submit">
-                {loading ? "Mengirim..." : "Kirim pernyataan"}
-              </button>
-            </div>
-          </form>
+
+            {statementId !== null && (
+              <section className="new-statement-success">
+                <div aria-hidden="true">✓</div>
+                <h2>Pernyataan berhasil dibuat</h2>
+                <p>
+                  Pengajuan telah dikirim untuk persetujuan dengan tanda tangan
+                  online.
+                </p>
+                <p>
+                  No. Ref: <strong>{statementNoRef}</strong>
+                </p>
+                {error && (
+                  <p className="new-statement-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <div className="new-statement-success-actions">
+                  <button
+                    className="secondary-button"
+                    disabled={checkingStatement}
+                    type="button"
+                    onClick={() => void handleCreateAnother()}>
+                    {checkingStatement
+                      ? "Memeriksa status..."
+                      : "Buat pengajuan baru"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      router.push("/statements?success=1");
+                      router.refresh();
+                    }}>
+                    Lihat pengajuan
+                  </button>
+                </div>
+              </section>
+            )}
+          </>
         )}
 
-        {statementId && (
-          <section className="rounded-2xl border border-green-200 bg-green-50 p-8 text-center shadow-sm">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-2xl text-green-600">
-              ✓
-            </div>
-            <h2 className="mt-4 text-2xl font-bold text-slate-900">
-              Pernyataan berhasil dibuat
-            </h2>
-            <p className="mt-2 text-slate-600">
-              Pengajuan telah dikirim untuk persetujuan dengan tanda tangan
-              online.
-            </p>
-            <p className="mt-4 text-sm text-slate-500">
-              No. Ref: <strong className="text-slate-900">{statementNoRef}</strong>
-            </p>
-
-            <div className="mt-8">
-              <button
-                className="rounded-lg bg-orange-600 px-6 py-2 text-sm font-medium text-white hover:bg-orange-700"
-                onClick={() => {
-                  router.push("/statements?success=1");
-                  router.refresh();
-                }}>
-                Lihat pengajuan
-              </button>
-            </div>
-          </section>
-        )}
-        <footer className="mt-12 text-center text-xs text-slate-400">
-          PT Kereta Api Indonesia (Persero) • Portal Pernyataan
+        <footer className="new-statement-footer">
+          PT Kereta Api Indonesia (Persero) · Portal Pernyataan
         </footer>
       </div>
-    </main>
+    </div>
   );
 }

@@ -15,6 +15,7 @@ type EditableStatement = {
   nipp: string;
   jabatan: string;
   businessArea: string;
+  tempatKedudukan: string;
   tandaTangan: string | null;
   formNomor: string;
   formVersi: string;
@@ -31,6 +32,9 @@ export function EditStatementForm({
   const [namaLengkap, setNamaLengkap] = useState(statement.namaLengkap);
   const [nipp, setNipp] = useState(statement.nipp);
   const [jabatan, setJabatan] = useState(statement.jabatan);
+  const [tempatKedudukan, setTempatKedudukan] = useState(
+    statement.tempatKedudukan,
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -60,7 +64,7 @@ export function EditStatementForm({
           namaLengkap,
           nipp,
           jabatan,
-          tempatKedudukan: statement.businessArea,
+          tempatKedudukan,
           tandaTanganBase64: signature,
         }),
       });
@@ -82,7 +86,7 @@ export function EditStatementForm({
   }
 
   return (
-    <main className="form-page">
+    <div className="form-page">
       <header className="form-page-top">
         <Link className="form-back" href={`/statements/${statement.id}`}>
           ← Kembali ke detail
@@ -118,7 +122,7 @@ export function EditStatementForm({
                   required
                   minLength={3}
                   maxLength={120}
-                  pattern="[A-Za-zÀ-ÿ'.\s]+"
+                  pattern="[A-Za-zÀ-ÿ'.\s-]+"
                   title="Nama hanya boleh berisi huruf (boleh ada spasi, titik, dan tanda hubung)"
                 />
               </label>
@@ -128,8 +132,10 @@ export function EditStatementForm({
                   value={nipp}
                   onChange={(event) => setNipp(event.target.value)}
                   required
-                  pattern="\d{1,10}"
-                  title="NIPP harus berupa 1-10 digit angka"
+                  minLength={5}
+                  maxLength={12}
+                  pattern="\d{5,12}"
+                  title="NIPP harus berupa 5-12 digit angka"
                   inputMode="numeric"
                 />
               </label>
@@ -144,8 +150,18 @@ export function EditStatementForm({
                 />
               </label>
               <label>
-                Lokasi
+                Business Area
                 <input value={statement.businessArea} readOnly disabled />
+              </label>
+              <label>
+                Tempat kedudukan
+                <input
+                  value={tempatKedudukan}
+                  onChange={(event) => setTempatKedudukan(event.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={120}
+                />
               </label>
             </div>
           </section>
@@ -159,17 +175,18 @@ export function EditStatementForm({
               </div>
             </div>
             <label className="statement-reason" htmlFor="alasan">
-              Alasan
+              Alasan pernyataan
               <textarea
                 id="alasan"
                 maxLength={5000}
                 minLength={10}
                 onChange={(event) => setAlasan(event.target.value)}
+                placeholder="Jelaskan alasan detail pernyataan ini..."
                 required
                 rows={7}
                 value={alasan}
               />
-              <small>{alasan.length}/5.000</small>
+              <small>{alasan.length.toLocaleString("id-ID")} / 5.000 karakter</small>
             </label>
           </section>
 
@@ -218,6 +235,6 @@ export function EditStatementForm({
           </div>
         </form>
       </div>
-    </main>
+    </div>
   );
 }

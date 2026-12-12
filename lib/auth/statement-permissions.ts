@@ -19,8 +19,8 @@ export type StatementActionPermissions = {
   canDelete: boolean;
 };
 
-const ADMIN_TI_VISIBLE = ["DISETUJUI_ATASAN", "DISETUJUI_TI"];
-const ARCHIVED = ["DISETUJUI_TI", "SELESAI", "DITOLAK"];
+const ADMIN_TI_VISIBLE = ["DISETUJUI_ATASAN"];
+const ARCHIVED = ["SELESAI", "DITOLAK"];
 
 /**
  * Statuses in which a statement may still be changed or withdrawn. New
@@ -85,9 +85,10 @@ export function getStatementActionPermissions(
   const canMutate = canView && mutable && (isSuperAdmin || isOwner);
   const canDelete =
     canView &&
-    (isSuperAdmin ||
-      (isAdminTi && ["DISETUJUI_ATASAN", "DISETUJUI_TI", "DITOLAK", "SELESAI"].includes(statement.status)) ||
-      (isAtasan && ["DIAJUKAN", "DISETUJUI_ATASAN", "DITOLAK"].includes(statement.status)) ||
+    ((isSuperAdmin && mutable) ||
+      (isAdminTi && statement.status === "DISETUJUI_ATASAN") ||
+      (isAtasan &&
+        ["DIAJUKAN", "DISETUJUI_ATASAN"].includes(statement.status)) ||
       canMutate);
 
   return {

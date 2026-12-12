@@ -1,6 +1,6 @@
 # Portal Pernyataan KAI
 
-Next.js App Router application with Prisma/Postgres (Supabase) backend. Use npm and `package-lock.json`; do not introduce a second package manager or a separate Vite app.
+Next.js App Router application with Prisma/MySQL backend. Use npm and `package-lock.json`; do not introduce a second package manager or a separate Vite app.
 
 ## Project Structure
 

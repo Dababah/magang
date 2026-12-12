@@ -7,7 +7,6 @@ import {
   getStatementActionPermissions,
   OWNER_MUTABLE_STATUSES,
 } from "@/lib/auth/statement-permissions";
-import { removePrivateAttachment } from "@/lib/services/attachment-storage";
 import { updateStatementSchema } from "@/lib/validators/statement";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -225,69 +224,75 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
       { status: 400 },
     );
 
-  const statement = await prisma.statement.findUnique({
-    where: { id: statementId },
-    select: {
-      ...statementAccessSelect,
-      attachments: { select: { id: true, filePath: true } },
-    },
-  });
-  if (!statement)
-    return NextResponse.json(
-      { error: "Pernyataan tidak ditemukan" },
-      { status: 404 },
-    );
+  try {
+    await prisma.$transaction(async (transaction: Prisma.TransactionClient) => {
+      await transaction.$queryRaw<{ id: number }[]>`
+        SELECT id FROM statements WHERE id = ${statementId} FOR UPDATE
+      `;
+      const statement = await transaction.statement.findUnique({
+        where: { id: statementId },
+        select: statementAccessSelect,
+      });
+      if (!statement) throw new Error("NOT_FOUND");
 
-  const permissions = getStatementActionPermissions(
-    user,
-    toAccessInput(statement),
-  );
-  if (!permissions.canView)
-    return NextResponse.json(
-      { error: "Anda tidak berwenang menghapus pernyataan ini" },
-      { status: 403 },
-    );
-  if (!permissions.canDelete)
-    return NextResponse.json(
-      {
-        error: "Anda tidak berwenang menghapus pernyataan ini.",
-      },
-      { status: 403 },
-    );
-
-  await prisma.$transaction(async (transaction: Prisma.TransactionClient) => {
-    await transaction.attachment.deleteMany({ where: { statementId } });
-    await transaction.approval.deleteMany({ where: { statementId } });
-    await transaction.statement.delete({ where: { id: statementId } });
-    await transaction.auditLog.create({
-      data: {
-        userId: user.id,
-        aksi: "HAPUS_PERNYATAAN",
-        entitas: "Statement",
-        entitasId: String(statementId),
-        dataSebelum: {
-          noRef: statement.noRef,
-          status: statement.status,
-          pekerjaId: statement.pekerjaId,
-        },
-      },
-    });
-  });
-
-  // Remove private files after the commit so a storage failure can never leave
-  // an orphaned row that points at a deleted file.
-  await Promise.all(
-    statement.attachments.map(async (attachment) => {
-      try {
-        await removePrivateAttachment(attachment.filePath);
-      } catch (error) {
-        console.error(
-          `Private attachment cleanup failed for attachment ${attachment.id}:`,
-          error,
+      const permissions = getStatementActionPermissions(
+        user,
+        toAccessInput(statement),
+      );
+      if (!permissions.canView) throw new Error("FORBIDDEN");
+      if (!permissions.canDelete) {
+        throw new Error(
+          ["SELESAI", "DISETUJUI_TI", "DITOLAK"].includes(statement.status)
+            ? "FINAL_STATUS"
+            : "FORBIDDEN",
         );
       }
-    }),
-  );
+
+      await transaction.approval.deleteMany({ where: { statementId } });
+      const deleted = await transaction.statement.deleteMany({
+        where: { id: statementId, status: statement.status },
+      });
+      if (!deleted.count) throw new Error("STATUS_CHANGED");
+
+      await transaction.auditLog.create({
+        data: {
+          userId: user.id,
+          aksi: "HAPUS_PERNYATAAN",
+          entitas: "Statement",
+          entitasId: String(statementId),
+          dataSebelum: {
+            noRef: statement.noRef,
+            status: statement.status,
+            pekerjaId: statement.pekerjaId,
+          },
+        },
+      });
+    });
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    if (error.message === "NOT_FOUND") {
+      return NextResponse.json(
+        { error: "Pernyataan tidak ditemukan" },
+        { status: 404 },
+      );
+    }
+    if (error.message === "FORBIDDEN") {
+      return NextResponse.json(
+        { error: "Anda tidak berwenang menghapus pernyataan ini" },
+        { status: 403 },
+      );
+    }
+    if (error.message === "FINAL_STATUS" || error.message === "STATUS_CHANGED") {
+      return NextResponse.json(
+        {
+          error:
+            "Pernyataan yang sudah diputuskan tidak dapat dihapus. Muat ulang halaman.",
+        },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
 
   return NextResponse.json({ ok: true });
 }

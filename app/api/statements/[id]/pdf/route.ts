@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getPdfAccessScope } from "@/lib/auth/scope";
+import { getStatementTerms } from "@/lib/statement-terms";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -72,22 +73,113 @@ function safePdfText(value: string) {
     .replace(/[^\x20-\x7E\xA0-\xFF\n\r\t]/g, "?");
 }
 
-function fitTextToHeight(
+function largestFittingPrefix(
   document: PDFKit.PDFDocument,
   value: string,
   width: number,
   height: number,
   fontSize: number,
+  lineGap: number,
 ) {
-  let text = safePdfText(value);
-  while (
-    text.length > 0 &&
-    document.fontSize(fontSize).heightOfString(text, { width, lineGap: 1 }) >
-      height
-  ) {
-    text = `${text.slice(0, Math.max(0, text.length - 24)).trimEnd()}...`;
+  let low = 1;
+  let high = value.length;
+  let best = 0;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const fits =
+      document
+        .font("Helvetica")
+        .fontSize(fontSize)
+        .heightOfString(value.slice(0, middle), { width, lineGap }) <= height;
+    if (fits) {
+      best = middle;
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
   }
-  return text;
+  return Math.max(best, 1);
+}
+
+function paginateText(
+  document: PDFKit.PDFDocument,
+  value: string,
+  width: number,
+  firstPageHeight: number,
+  continuationHeight: number,
+  fontSize: number,
+  lineGap: number,
+): string[] {
+  const normalized = safePdfText(value.replace(/\s+/g, " ").trim());
+  if (!normalized) return [""];
+
+  const pages: string[] = [];
+  let current = "";
+  let pageIndex = 0;
+
+  for (const word of normalized.split(" ")) {
+    let remaining = word;
+    while (remaining) {
+      const maxHeight =
+        pageIndex === 0 ? firstPageHeight : continuationHeight;
+      const candidate = current ? `${current} ${remaining}` : remaining;
+      if (
+        document
+          .font("Helvetica")
+          .fontSize(fontSize)
+          .heightOfString(candidate, { width, lineGap }) <= maxHeight
+      ) {
+        current = candidate;
+        remaining = "";
+      } else if (current) {
+        pages.push(current);
+        current = "";
+        pageIndex += 1;
+      } else {
+        const prefixLength = largestFittingPrefix(
+          document,
+          remaining,
+          width,
+          maxHeight,
+          fontSize,
+          lineGap,
+        );
+        current = remaining.slice(0, prefixLength);
+        remaining = remaining.slice(prefixLength);
+        if (remaining) {
+          pages.push(current);
+          current = "";
+          pageIndex += 1;
+        }
+      }
+    }
+  }
+
+  if (current) pages.push(current);
+  return pages;
+}
+
+function drawContinuationPages(
+  document: PDFKit.PDFDocument,
+  title: string,
+  pages: string[],
+  fontSize: number,
+  lineGap: number,
+) {
+  const x = 38;
+  const width = 519;
+  pages.forEach((text, index) => {
+    document.addPage();
+    document.font("Helvetica-Bold").fontSize(9).fillColor("#111111");
+    document.text(
+      `${title}${index > 0 ? " (lanjutan)" : ""}`,
+      x,
+      36,
+      { width },
+    );
+    document.font("Helvetica").fontSize(fontSize).fillColor("#111111");
+    document.text(text, x, 58, { width, lineGap });
+  });
 }
 
 function drawHeader(
@@ -235,19 +327,26 @@ function drawMetadata(
   document.restore();
 }
 
-function drawTermsBox(document: PDFKit.PDFDocument) {
+function drawTermsBox(document: PDFKit.PDFDocument, termsText: string) {
   const x = 38;
   const y = 475;
   const width = 519;
   const height = 335;
   const innerX = x + 12;
   const termsWidth = width - 24;
-  const officialTerms = [
-    "Semua perangkat keras yang digunakan dalam rangka dinas bagi pekerja di PT Kereta Api Indonesia (Persero) merupakan milik Perusahaan dan harus terinstall perangkat lunak yang berlisensi milik Perusahaan.",
-    "Pekerja DILARANG melakukan instalasi perangkat lunak tidak berlisensi atau bajakan pada perangkat keras Perusahaan, instalasi perangkat lunak berlisensi milik Perusahaan dapat menghubungi unit Sistem Informasi di Daop/Divre/Balai Yasa atau unit IT Operation untuk unit kerja kantor pusat.",
-    "Penggunaan perangkat lunak tidak berlisensi atau bajakan dapat membawa virus atau malware yang menimbulkan risiko keamanan dan memberikan citra negatif bagi Perusahaan.",
-    "Pelanggaran terhadap penggunaan perangkat lunak tidak berlisensi atau bajakan dapat berakibat sanksi mulai dari denda hingga berisiko tuntutan hukum sesuai dengan peraturan perundang-undangan yang berlaku terkait Hak Cipta.",
-  ];
+  const safeTerms = safePdfText(termsText.trim());
+  const contentY = y + 28;
+  const contentBottom = y + height - 10;
+  const contentHeight = contentBottom - contentY;
+  document.font("Helvetica").fontSize(7);
+  const termsFit =
+    document.heightOfString(safeTerms, {
+      width: termsWidth,
+      lineGap: 2,
+    }) <= contentHeight;
+  const termsPages = termsFit
+    ? []
+    : paginateText(document, safeTerms, width, 740, 740, 7, 2);
 
   document.save().lineWidth(0.55).strokeColor("#333333");
   document.rect(x, y, width, height).stroke();
@@ -261,28 +360,18 @@ function drawTermsBox(document: PDFKit.PDFDocument) {
     },
   );
 
-  let itemY = y + 28;
-  const itemGap = 6;
-  officialTerms.forEach((term, index) => {
-    const bottom = y + height - 10;
-    const text = `${String.fromCharCode(97 + index)}. ${term}`;
-    const remaining = bottom - itemY;
-    const wrapped =
-      document
-        .font("Helvetica")
-        .fontSize(7)
-        .heightOfString(safePdfText(text), { width: termsWidth, lineGap: 2 }) >
-      remaining
-        ? fitTextToHeight(document, text, termsWidth, remaining, 7)
-        : text;
-    document.font("Helvetica").fontSize(7).fillColor("#111111");
-    document.text(safePdfText(wrapped), innerX, itemY, {
-      width: termsWidth,
-      lineGap: 2,
-    });
-    itemY = document.y + itemGap;
-  });
+  document.font("Helvetica").fontSize(7).fillColor("#111111");
+  document.text(
+    termsFit
+      ? safeTerms
+      : "Ketentuan lengkap dilanjutkan pada halaman berikutnya.",
+    innerX,
+    contentY,
+    { width: termsWidth, lineGap: 2 },
+  );
   document.restore();
+
+  return termsPages;
 }
 
 function drawFirstPage(
@@ -333,22 +422,33 @@ function drawFirstPage(
   document.font("Helvetica").fontSize(7.5).fillColor("#111111");
   const reasonWidth = right - x;
   const reasonHeight = reasonBottom - reasonTop - 2;
-  const reasonText = fitTextToHeight(
+  const reasonPages = paginateText(
     document,
     statement.alasan.replace(/\s*\n\s*/g, " "),
     reasonWidth,
-    reasonHeight,
+    reasonHeight - 14,
+    740,
     7.5,
+    2,
   );
   document.lineWidth(0.3).strokeColor("#555555");
   for (let lineY = reasonTop + 13; lineY < reasonBottom; lineY += 13) {
     document.moveTo(x, lineY).lineTo(right, lineY).stroke();
   }
   document.font("Helvetica").fontSize(7.5).fillColor("#111111");
-  document.text(reasonText, x, reasonTop, {
+  document.text(reasonPages[0] ?? "", x, reasonTop, {
     width: reasonWidth,
     lineGap: 2,
   });
+  if (reasonPages.length > 1) {
+    document
+      .font("Helvetica-Bold")
+      .fontSize(6)
+      .text("Alasan dilanjutkan pada halaman berikutnya.", x, reasonBottom - 10, {
+        width: reasonWidth,
+        align: "right",
+      });
+  }
   document.restore();
 
   document
@@ -434,7 +534,11 @@ function drawFirstPage(
     });
   document.restore();
 
-  drawTermsBox(document);
+  const termsPages = drawTermsBox(
+    document,
+    statement.formVersion.teksKetentuan,
+  );
+  return { reasonPages: reasonPages.slice(1), termsPages };
 }
 
 export async function GET(_request: Request, { params }: RouteContext) {
@@ -484,7 +588,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       nomorDokumen: statement.formVersion.nomorDokumen,
       versi: statement.formVersion.versi,
       tanggalTerbit: statement.formVersion.tanggalTerbit,
-      teksKetentuan: statement.formVersion.teksKetentuan,
+      teksKetentuan: getStatementTerms(statement.formVersion.teksKetentuan),
     },
   };
 
@@ -504,7 +608,21 @@ export async function GET(_request: Request, { params }: RouteContext) {
     document.on("error", reject);
   });
 
-  drawFirstPage(document, statementDocument);
+  const continuation = drawFirstPage(document, statementDocument);
+  drawContinuationPages(
+    document,
+    "Alasan pernyataan (lanjutan)",
+    continuation.reasonPages,
+    8,
+    1,
+  );
+  drawContinuationPages(
+    document,
+    "Ketentuan Perusahaan dan Peraturan Perundang-undangan (lanjutan)",
+    continuation.termsPages,
+    8,
+    2,
+  );
   document.end();
 
   const buffer = await pdfBuffer;

@@ -8,7 +8,13 @@ import {
 } from "@/lib/auth/statement-permissions";
 
 type StatementRecord = Prisma.StatementGetPayload<{
-  include: {
+  select: {
+    id: true;
+    noRef: true;
+    pekerjaId: true;
+    status: true;
+    alasan: true;
+    tanggal: true;
     pekerja: {
       select: {
         namaLengkap: true;
@@ -24,7 +30,6 @@ const labels: Record<string, string> = {
   DRAFT: "Draf",
   DIAJUKAN: "Menunggu persetujuan",
   DISETUJUI_ATASAN: "Disetujui atasan",
-  DISETUJUI_TI: "Disetujui TI",
   SELESAI: "Selesai",
   DITOLAK: "Ditolak",
 };
@@ -33,7 +38,6 @@ const tones: Record<string, string> = {
   DRAFT: "red",
   DIAJUKAN: "amber",
   DISETUJUI_ATASAN: "blue",
-  DISETUJUI_TI: "blue",
   SELESAI: "green",
   DITOLAK: "red",
 };
@@ -43,7 +47,7 @@ export function StatementList({
   emptyMessage,
   actor,
 }: {
-  statements: StatementRecord[];
+  statements: readonly StatementRecord[];
   emptyMessage: string;
   actor: StatementActor;
 }) {

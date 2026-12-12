@@ -48,18 +48,14 @@ async function main() {
   const url = new URL(databaseUrl);
   const databaseName = decodeURIComponent(url.pathname.replace(/^\//, ""));
   const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
-  const isSupabase =
-    (url.hostname.endsWith(".supabase.co") ||
-      url.hostname.endsWith(".pooler.supabase.com")) &&
-    (url.port === "5432" || url.port === "6543");
-  if (!isLocalHost && !isSupabase) {
+  if (url.protocol !== "mysql:" || !isLocalHost) {
     throw new Error(
-      "Setup lokal hanya menerima Postgres di localhost atau project Supabase percobaan (host *.supabase.co port 5432).",
+      "Setup lokal hanya menerima MySQL di localhost.",
     );
   }
-  if (isLocalHost && databaseName !== "pernyataan_kai_local") {
+  if (databaseName !== "pernyataan_kai") {
     throw new Error(
-      "Setup lokal hanya menerima database pernyataan_kai_local di localhost. Database lain tidak diubah.",
+      "Setup lokal hanya menerima database pernyataan_kai di localhost. Database lain tidak diubah.",
     );
   }
 
@@ -70,8 +66,8 @@ async function main() {
   });
 
   const manager = await upsertEmployee({
-    nipp: "LOCAL-ATASAN-01",
-    namaLengkap: "Contoh Lokal - Atasan 01",
+    nipp: "10001",
+    namaLengkap: "Contoh Lokal Atasan",
     jabatan: "Contoh Lokal - Atasan Unit",
     tempatKedudukan: "Contoh Lokal",
     businessAreaId: area.id,
@@ -79,8 +75,8 @@ async function main() {
     aktif: true,
   });
   const worker = await upsertEmployee({
-    nipp: "LOCAL-PEKERJA-01",
-    namaLengkap: "Contoh Lokal - Pekerja 01",
+    nipp: "10002",
+    namaLengkap: "Contoh Lokal Pekerja",
     jabatan: "Contoh Lokal - Staf Operasional",
     tempatKedudukan: "Contoh Lokal",
     businessAreaId: area.id,
@@ -88,8 +84,8 @@ async function main() {
     aktif: true,
   });
   const itAdmin = await upsertEmployee({
-    nipp: "LOCAL-ADMIN-TI-01",
-    namaLengkap: "Contoh Lokal - Admin TI 01",
+    nipp: "10003",
+    namaLengkap: "Contoh Lokal Admin TI",
     jabatan: "Contoh Lokal - Administrator TI",
     tempatKedudukan: "Contoh Lokal",
     businessAreaId: area.id,
@@ -97,8 +93,8 @@ async function main() {
     aktif: true,
   });
   const superAdmin = await upsertEmployee({
-    nipp: "LOCAL-SUPER-ADMIN-01",
-    namaLengkap: "Contoh Lokal - Super Admin 01",
+    nipp: "10004",
+    namaLengkap: "Contoh Lokal Super Admin",
     jabatan: "Contoh Lokal - Administrator Sistem",
     tempatKedudukan: "Contoh Lokal",
     businessAreaId: area.id,
@@ -162,12 +158,12 @@ async function main() {
   }
 
   console.log("Database lokal siap. Tidak ada data KAI asli yang digunakan.");
-  console.log("Database: pernyataan_kai_local (localhost)");
+  console.log("Database: pernyataan_kai (localhost)");
   console.log("Password semua akun: password lokal yang Anda pilih");
-  console.log("PEKERJA      LOCAL-PEKERJA-01");
-  console.log("ATASAN       LOCAL-ATASAN-01");
-  console.log("ADMIN_TI     LOCAL-ADMIN-TI-01");
-  console.log("SUPER_ADMIN  LOCAL-SUPER-ADMIN-01");
+  console.log("PEKERJA      10002");
+  console.log("ATASAN       10001");
+  console.log("ADMIN_TI     10003");
+  console.log("SUPER_ADMIN  10004");
 }
 
 main()

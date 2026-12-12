@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth/session";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   getStatementVisibilityScope,
@@ -12,6 +13,8 @@ import {
 } from "@/components/statement-list";
 import { ApprovalQueue } from "@/components/approval-queue";
 import { formatJakartaDate } from "@/lib/jakarta-time";
+import { getPaginationValues } from "@/lib/pagination";
+import { PaginationNav } from "@/components/pagination-nav";
 import Link from "next/link";
 
 export const instant = false;
@@ -20,7 +23,26 @@ type SearchParams = Promise<{
   search?: string;
   status?: string;
   tab?: string;
+  page?: string;
+  limit?: string;
 }>;
+
+const statementListSelect = {
+  id: true,
+  noRef: true,
+  pekerjaId: true,
+  status: true,
+  alasan: true,
+  tanggal: true,
+  pekerja: {
+    select: {
+      namaLengkap: true,
+      nipp: true,
+      atasanId: true,
+      businessArea: { select: { nama: true } },
+    },
+  },
+} satisfies Prisma.StatementSelect;
 
 export default async function StatementsPage({
   searchParams,
@@ -35,42 +57,56 @@ export default async function StatementsPage({
     ? statementStatusSchema.safeParse(params.status)
     : null;
   const status = parsedStatus?.success ? parsedStatus.data : undefined;
+  const parsedPagination = getPaginationValues(params.page, params.limit);
+  const { page: requestedPage, limit } = parsedPagination ?? {
+    page: 1,
+    limit: 25,
+    skip: 0,
+  };
+  const statementsWhere = {
+    AND: [
+      getStatementVisibilityScope(user),
+      ...(status ? [{ status }] : []),
+      ...(search
+        ? [
+            {
+              OR: [
+                { noRef: { contains: search } },
+                { alasan: { contains: search } },
+                { pekerja: { namaLengkap: { contains: search } } },
+              ],
+            },
+          ]
+        : []),
+    ],
+  };
+  const pendingWhere = getApprovalQueueScope(user);
 
+  const [statementTotal, pendingTotal] = await Promise.all([
+    prisma.statement.count({ where: statementsWhere }),
+    user.role !== "PEKERJA"
+      ? prisma.statement.count({ where: pendingWhere })
+      : Promise.resolve(0),
+  ]);
+  const statementPage = Math.min(
+    requestedPage,
+    Math.max(1, Math.ceil(statementTotal / limit)),
+  );
+  const pendingPage = Math.min(
+    requestedPage,
+    Math.max(1, Math.ceil(pendingTotal / limit)),
+  );
   const [statements, pendingStatements] = await Promise.all([
     prisma.statement.findMany({
-      where: {
-        AND: [
-          getStatementVisibilityScope(user),
-          ...(status ? [{ status }] : []),
-          ...(search
-            ? [
-                {
-                  OR: [
-                    { noRef: { contains: search } },
-                    { alasan: { contains: search } },
-                    { pekerja: { namaLengkap: { contains: search } } },
-                  ],
-                },
-              ]
-            : []),
-        ],
-      },
-      include: {
-        pekerja: {
-          select: {
-            namaLengkap: true,
-            nipp: true,
-            atasanId: true,
-            businessArea: { select: { nama: true } },
-          },
-        },
-      },
-      orderBy: { updatedAt: "desc" },
-      take: 100,
+      where: statementsWhere,
+      select: statementListSelect,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: (statementPage - 1) * limit,
+      take: limit,
     }),
     user.role !== "PEKERJA"
       ? prisma.statement.findMany({
-          where: getApprovalQueueScope(user),
+          where: pendingWhere,
           select: {
             id: true,
             noRef: true,
@@ -85,14 +121,21 @@ export default async function StatementsPage({
               },
             },
           },
-          orderBy: { submittedAt: "asc" },
-          take: 100,
+          orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
+          skip: (pendingPage - 1) * limit,
+          take: limit,
         })
       : [],
   ]);
+  const filterQuery = {
+    ...(search ? { search } : {}),
+    ...(status ? { status } : {}),
+    limit: String(limit),
+  };
+  const pendingTabQuery = { ...filterQuery, tab: "pending", page: "1" };
 
   return (
-    <main className="data-page">
+    <div className="data-page">
       <BackToDashboard />
       <PageHeading
         eyebrow="PENGELOLAAN DOKUMEN"
@@ -110,42 +153,18 @@ export default async function StatementsPage({
       />
 
       {user.role !== "PEKERJA" && (
-        <div
-          className="tab-bar"
-          style={{
-            display: "flex",
-            gap: "12px",
-            marginBottom: "20px",
-            borderBottom: "1px solid #e5e7ee",
-            paddingBottom: "12px",
-          }}>
+        <div className="tab-bar" role="navigation" aria-label="Tab daftar pernyataan">
           <Link
-            href="/statements?tab=pending"
+            href={{ pathname: "/statements", query: pendingTabQuery }}
             className={`tab-item ${tab === "pending" ? "active" : ""}`}
-            style={{
-              padding: "8px 16px",
-              borderRadius: "6px",
-              fontWeight: 600,
-              fontSize: "14px",
-              textDecoration: "none",
-              color: tab === "pending" ? "#fff" : "#17194f",
-              background: tab === "pending" ? "#ee701d" : "#f5f6f9",
-            }}>
-            Menunggu Verifikasi ({pendingStatements.length})
+            aria-current={tab === "pending" ? "page" : undefined}>
+            Menunggu Verifikasi ({pendingTotal})
           </Link>
           <Link
-            href="/statements?tab=all"
+            href={{ pathname: "/statements", query: { ...filterQuery, tab: "all", page: "1" } }}
             className={`tab-item ${tab === "all" ? "active" : ""}`}
-            style={{
-              padding: "8px 16px",
-              borderRadius: "6px",
-              fontWeight: 600,
-              fontSize: "14px",
-              textDecoration: "none",
-              color: tab === "all" ? "#fff" : "#17194f",
-              background: tab === "all" ? "#17194f" : "#f5f6f9",
-            }}>
-            Semua Pernyataan ({statements.length})
+            aria-current={tab === "all" ? "page" : undefined}>
+            Semua Pernyataan ({statementTotal})
           </Link>
         </div>
       )}
@@ -191,6 +210,11 @@ export default async function StatementsPage({
                   </option>
                 ))}
               </select>
+              <select name="limit" defaultValue={String(limit)} aria-label="Jumlah per halaman">
+                {[25, 50, 100].map((size) => (
+                  <option value={size} key={size}>{size} per halaman</option>
+                ))}
+              </select>
               <button type="submit">Cari</button>
               {(search || status) && (
                 <Link href={`/statements?tab=${tab}`}>Hapus filter</Link>
@@ -201,9 +225,25 @@ export default async function StatementsPage({
               emptyMessage="Belum ada pernyataan yang tercatat."
               actor={{ role: user.role, employeeId: user.employeeId }}
             />
+            <PaginationNav
+              pathname="/statements"
+              page={statementPage}
+              limit={limit}
+              total={statementTotal}
+              query={{ ...filterQuery, tab, page: String(statementPage) }}
+            />
           </>
         )}
+        {user.role !== "PEKERJA" && tab === "pending" && (
+          <PaginationNav
+            pathname="/statements"
+            page={pendingPage}
+            limit={limit}
+            total={pendingTotal}
+            query={pendingTabQuery}
+          />
+        )}
       </section>
-    </main>
+    </div>
   );
 }

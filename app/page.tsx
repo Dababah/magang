@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { FigmaPortalShell } from "@/components/figma-portal-shell";
+import { DashboardCard, ScrollRevealTitle } from "@/components/dashboard-motion";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { formatJakartaDate, getJakartaMonthStart } from "@/lib/jakarta-time";
@@ -117,7 +118,7 @@ export default async function Home() {
     prisma.statement.count({
       where: {
         ...statementScope,
-        status: { in: ["DISETUJUI_TI", "SELESAI"] },
+        status: "SELESAI",
         updatedAt: { gte: monthStart },
       },
     }),
@@ -145,7 +146,6 @@ export default async function Home() {
     DRAFT: "Draf",
     DIAJUKAN: "Menunggu persetujuan",
     DISETUJUI_ATASAN: "Disetujui atasan",
-    DISETUJUI_TI: "Disetujui TI",
     SELESAI: "Selesai",
     DITOLAK: "Ditolak",
   };
@@ -153,7 +153,6 @@ export default async function Home() {
     DRAFT: "revision",
     DIAJUKAN: "review",
     DISETUJUI_ATASAN: "approved",
-    DISETUJUI_TI: "complete",
     SELESAI: "complete",
     DITOLAK: "revision",
   };
@@ -161,7 +160,6 @@ export default async function Home() {
   const workflowStage: Record<string, number> = {
     DIAJUKAN: 1,
     DISETUJUI_ATASAN: 2,
-    DISETUJUI_TI: 3,
     SELESAI: 3,
   };
   const currentStage = latestStatus ? (workflowStage[latestStatus] ?? 0) : 0;
@@ -182,7 +180,9 @@ export default async function Home() {
             <div className="eyebrow">
               <span /> PORTAL INTERNAL PEKERJA
             </div>
-            <h1>Selamat datang, {user.employee.namaLengkap.split(" ")[0]}.</h1>
+            <ScrollRevealTitle
+              text={`Selamat datang, ${user.employee.namaLengkap.split(" ")[0]}.`}
+            />
             <p>Pantau seluruh proses pernyataan Anda dalam satu tempat.</p>
           </div>
           {user.role === "PEKERJA" && (
@@ -192,7 +192,7 @@ export default async function Home() {
           )}
         </section>
 
-        <section className="hero-card">
+        <DashboardCard as="section" className="hero-card">
           <div className="hero-content">
             <div className="hero-icon">
               <Icon name="check" />
@@ -237,10 +237,10 @@ export default async function Home() {
               <i />
             </div>
           </div>
-        </section>
+        </DashboardCard>
 
         <section className="stats-grid" aria-label="Ringkasan pengajuan">
-          <article className="stat-card">
+          <DashboardCard as="article" className="stat-card">
             <div className="stat-icon navy">
               <Icon name="file" />
             </div>
@@ -250,8 +250,8 @@ export default async function Home() {
               <small>Dalam cakupan akses Anda</small>
             </div>
             <Icon name="chevron" />
-          </article>
-          <article className="stat-card">
+          </DashboardCard>
+          <DashboardCard as="article" className="stat-card">
             <div className="stat-icon orange">
               <Icon name="clock" />
             </div>
@@ -261,8 +261,8 @@ export default async function Home() {
               <small>Perlu ditindaklanjuti</small>
             </div>
             <Icon name="chevron" />
-          </article>
-          <article className="stat-card">
+          </DashboardCard>
+          <DashboardCard as="article" className="stat-card">
             <div className="stat-icon green">
               <Icon name="check" />
             </div>
@@ -272,11 +272,11 @@ export default async function Home() {
               <small>Bulan ini</small>
             </div>
             <Icon name="chevron" />
-          </article>
+          </DashboardCard>
         </section>
 
         <section className="content-grid">
-          <div className="panel recent-panel">
+          <DashboardCard as="div" className="panel recent-panel">
             <div className="panel-heading">
               <div>
                 <span>AKTIVITAS TERBARU</span>
@@ -290,7 +290,7 @@ export default async function Home() {
               {recentStatements.map((item) => (
                 <Link
                   className="statement-row"
-                  href="/statements"
+                  href={`/statements/${item.id}`}
                   key={item.id}>
                   <div className="document-icon">
                     <Icon name="file" size={20} />
@@ -318,8 +318,8 @@ export default async function Home() {
                 <p className="fd-empty">Belum ada pengajuan pernyataan.</p>
               )}
             </div>
-          </div>
-          <div className="panel process-panel">
+          </DashboardCard>
+          <DashboardCard as="div" className="panel process-panel">
             <div className="panel-heading">
               <div>
                 <span>ALUR PENGAJUAN</span>
@@ -358,7 +358,7 @@ export default async function Home() {
                 <div>
                   <strong>Persetujuan atasan</strong>
                   <span>
-                    {isRejected && latestStatus === "DITOLAK"
+                    {isRejected
                       ? "Keputusan tercatat"
                       : currentStage === 1
                         ? "Menunggu peninjauan"
@@ -421,7 +421,7 @@ export default async function Home() {
                 <Icon name="arrow" />
               </Link>
             )}
-          </div>
+          </DashboardCard>
         </section>
       </div>
     </FigmaPortalShell>

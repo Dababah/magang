@@ -49,11 +49,8 @@ export async function POST(request: Request) {
   }
   if (user.lockedUntil && user.lockedUntil > now) {
     return NextResponse.json(
-      {
-        error:
-          "Akun Anda sementara terkunci karena terlalu banyak percobaan login yang gagal.",
-      },
-      { status: 423 },
+      { error: "NIPP atau kata sandi tidak sesuai" },
+      { status: 401 },
     );
   }
 

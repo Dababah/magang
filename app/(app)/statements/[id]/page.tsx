@@ -6,8 +6,6 @@ import { getStatementActionPermissions } from "@/lib/auth/statement-permissions"
 import { formatJakartaDate } from "@/lib/jakarta-time";
 import { BackToDashboard, PageHeading } from "@/components/statement-list";
 import { StatementActions } from "@/components/statement-actions";
-import { DetailPrintButton } from "@/components/statement-detail-actions";
-import { Icon } from "@/components/icon";
 
 export const instant = false;
 
@@ -15,7 +13,6 @@ const statusLabels: Record<string, string> = {
   DRAFT: "Draf",
   DIAJUKAN: "Menunggu persetujuan atasan",
   DISETUJUI_ATASAN: "Menunggu verifikasi TI",
-  DISETUJUI_TI: "Disetujui TI",
   SELESAI: "Selesai",
   DITOLAK: "Ditolak",
 };
@@ -24,7 +21,6 @@ const statusTones: Record<string, string> = {
   DRAFT: "red",
   DIAJUKAN: "amber",
   DISETUJUI_ATASAN: "blue",
-  DISETUJUI_TI: "blue",
   SELESAI: "green",
   DITOLAK: "red",
 };
@@ -78,7 +74,7 @@ export default async function StatementDetailPage({
   const label = statement.noRef ?? `Draf #${statement.id}`;
 
   return (
-    <main className="data-page">
+    <div className="data-page">
       <BackToDashboard />
       <PageHeading
         eyebrow="DETAIL DOKUMEN"
@@ -89,13 +85,12 @@ export default async function StatementDetailPage({
             statementId={statement.id}
             label={label}
             permissions={permissions}
-            context="detail"
           />
         }
       />
 
       <section className="detail-grid">
-        <article className="detail-panel">
+        <article className="detail-panel detail-panel-wide">
           <h2>Informasi pernyataan</h2>
           <dl className="detail-list">
             <div>
@@ -110,11 +105,11 @@ export default async function StatementDetailPage({
             </div>
             <div>
               <dt>No. Ref</dt>
-              <dd>{statement.noRef ?? "Terbit setelah pengajuan"}</dd>
+              <dd className="tabular">{statement.noRef ?? "Terbit setelah pengajuan"}</dd>
             </div>
             <div>
               <dt>Tanggal</dt>
-              <dd>
+              <dd className="tabular">
                 {formatJakartaDate(statement.tanggal, {
                   day: "numeric",
                   month: "long",
@@ -124,7 +119,7 @@ export default async function StatementDetailPage({
             </div>
             <div>
               <dt>Diajukan</dt>
-              <dd>
+              <dd className="tabular">
                 {statement.submittedAt
                   ? formatJakartaDate(statement.submittedAt, {
                       dateStyle: "medium",
@@ -135,7 +130,7 @@ export default async function StatementDetailPage({
             </div>
             <div>
               <dt>Formulir</dt>
-              <dd>
+              <dd className="tabular">
                 {statement.formVersion.nomorDokumen} · v
                 {statement.formVersion.versi}
               </dd>
@@ -150,7 +145,7 @@ export default async function StatementDetailPage({
             </div>
             <div>
               <dt>NIPP</dt>
-              <dd>{statement.nipp}</dd>
+              <dd className="tabular">{statement.nipp}</dd>
             </div>
             <div>
               <dt>Jabatan</dt>
@@ -166,7 +161,7 @@ export default async function StatementDetailPage({
           <p className="detail-reason">{statement.alasan}</p>
         </article>
 
-        <aside className="detail-panel">
+        <aside className="detail-panel detail-panel-actions">
           <h2>Riwayat persetujuan</h2>
           {statement.approvals.length ? (
             <ol className="detail-timeline">
@@ -186,7 +181,7 @@ export default async function StatementDetailPage({
                         : "Ditolak"}{" "}
                       · Tahap {approval.tahap}
                     </strong>
-                    <span>
+                    <span className="tabular">
                       {approval.approver.namaLengkap} ·{" "}
                       {formatJakartaDate(approval.waktu, {
                         dateStyle: "medium",
@@ -199,32 +194,33 @@ export default async function StatementDetailPage({
               ))}
             </ol>
           ) : (
-            <p className="detail-empty">Menunggu persetujuan atasan...</p>
+            <div className="approval-waiting">
+              <ol className="approval-waiting-steps">
+                <li className="is-current">
+                  <span className="step-marker" aria-hidden="true" />
+                  <div>
+                    <strong>Disetujui atasan</strong>
+                    <small>Menunggu tindakan</small>
+                  </div>
+                </li>
+                <li>
+                  <span className="step-marker" aria-hidden="true" />
+                  <div>
+                    <strong>Verifikasi TI</strong>
+                    <small>Sebelum atasan disetujui</small>
+                  </div>
+                </li>
+              </ol>
+              <p className="approval-waiting-note">
+                Pernyataan masih dalam tahap pertama. Anda akan
+                diberitahu setelah atasan meninjaunya.
+              </p>
+            </div>
           )}
 
 
-          <div className="detail-actions">
-            {permissions.canEdit && (
-              <Link
-                className="primary-button"
-                href={`/statements/${statement.id}/edit`}>
-                Ubah pernyataan
-              </Link>
-            )}
-            {permissions.canDownload && (
-              <>
-                <a
-                  className="ghost-button"
-                  href={`/api/statements/${statement.id}/pdf`}>
-                  <Icon name="download" size={16} />
-                  Unduh PDF
-                </a>
-                <DetailPrintButton />
-              </>
-            )}
-          </div>
         </aside>
       </section>
-    </main>
+    </div>
   );
 }

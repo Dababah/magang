@@ -11,7 +11,7 @@ export type UserSession = NonNullable<
  * Rules:
  * - PEKERJA: Only own statements
  * - ATASAN: Own statements + direct subordinates' statements
- * - ADMIN_TI: Statements in the IT review and signed-document workflow
+ * - ADMIN_TI: Statements in the IT review workflow
  * - SUPER_ADMIN: All active workflow stages
  */
 export function getStatementVisibilityScope(
@@ -33,7 +33,7 @@ export function getStatementVisibilityScope(
   if (user.role === "ADMIN_TI") {
     return {
       status: {
-        in: ["DISETUJUI_ATASAN", "DISETUJUI_TI"],
+        in: ["DISETUJUI_ATASAN"],
       },
     };
   }
@@ -41,7 +41,7 @@ export function getStatementVisibilityScope(
   if (user.role === "SUPER_ADMIN") {
     return {
       status: {
-        in: ["DIAJUKAN", "DISETUJUI_ATASAN", "DISETUJUI_TI"],
+        in: ["DIAJUKAN", "DISETUJUI_ATASAN"],
       },
     };
   }
@@ -98,7 +98,7 @@ export function getApprovalQueueScope(
 
 /**
  * Helper function to determine archive scope based on user role.
- * Archive shows completed or rejected statements, including legacy approvals.
+ * Archive shows completed or rejected statements.
  *
  * Rules:
  * - PEKERJA: Only own archived statements
@@ -108,7 +108,7 @@ export function getApprovalQueueScope(
  */
 export function getArchiveScope(user: UserSession): Prisma.StatementWhereInput {
   const baseStatus = {
-    status: { in: ["DISETUJUI_TI", "SELESAI", "DITOLAK"] },
+    status: { in: ["SELESAI", "DITOLAK"] },
   } as Prisma.StatementWhereInput;
 
   if (user.role === "PEKERJA") {
@@ -133,7 +133,7 @@ export function getArchiveScope(user: UserSession): Prisma.StatementWhereInput {
 }
 
 /**
- * PDF and attachment access follows the active lists and archive visibility.
+ * PDF access follows the active lists and archive visibility.
  */
 export function getPdfAccessScope(
   user: UserSession,
@@ -141,16 +141,6 @@ export function getPdfAccessScope(
   return {
     OR: [getStatementVisibilityScope(user), getArchiveScope(user)],
   };
-}
-
-/**
- * Helper function to determine attachment access scope.
- * Same as PDF access - visible active and archived statements are accessible.
- */
-export function getAttachmentAccessScope(
-  user: UserSession,
-): Prisma.StatementWhereInput {
-  return getPdfAccessScope(user);
 }
 
 /**

@@ -69,16 +69,6 @@ export function StatementActions({
         </a>
       )}
 
-      {permissions.canEdit && (
-        <Link
-          className="statement-action-icon"
-          href={`/statements/${statementId}/edit`}
-          aria-label={`Ubah ${label}`}
-          title="Ubah pernyataan">
-          <Icon name="edit" size={17} />
-        </Link>
-      )}
-
       {permissions.canDelete && (
         <button
           className="statement-action-icon is-danger"

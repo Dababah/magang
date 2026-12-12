@@ -1,19 +1,19 @@
 import { z } from "zod";
 
-const namaLengkapSchema = z
+export const namaLengkapSchema = z
   .string()
   .trim()
   .min(3, "Nama minimal 3 karakter")
   .max(120, "Nama maksimal 120 karakter")
   .regex(
-    /^[A-Za-zÀ-ÿ'.\s]+$/,
-    "Nama tidak boleh berisi angka atau simbol",
+    /^[A-Za-zÀ-ÿ'.\s-]+$/,
+    "Nama hanya boleh berisi huruf, spasi, titik, apostrof, atau tanda hubung",
   );
 
-const nippSchema = z
+export const nippSchema = z
   .string()
   .trim()
-  .regex(/^\d{1,10}$/, "NIPP harus berupa 1-10 digit angka");
+  .regex(/^\d{5,12}$/, "NIPP harus berupa 5-12 digit angka");
 
 const jabatanSchema = z
   .string()
@@ -27,24 +27,29 @@ const tempatKedudukanSchema = z
   .min(2, "Tempat kedudukan minimal 2 karakter")
   .max(120, "Tempat kedudukan maksimal 120 karakter");
 
+const tandaTanganSchema = z
+  .string()
+  .max(1_000_000, "Ukuran tanda tangan terlalu besar")
+  .regex(
+    /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/,
+    "Format tanda tangan tidak valid",
+  );
+
 export const createStatementSchema = z.object({
   alasan: z
     .string()
     .trim()
     .min(10, "Alasan minimal 10 karakter")
     .max(5000, "Alasan maksimal 5.000 karakter"),
-  noRef: z
+  formVersionId: z.number().int().positive(),
+  tempatKedudukan: z
     .string()
     .trim()
-    .regex(/^PST-\d{4}-\d{2}-\d{4}$/, "Format No. Ref tidak valid: PST-YYYY-MM-NNNN")
+    .min(2, "Tempat kedudukan minimal 2 karakter")
+    .max(120, "Tempat kedudukan maksimal 120 karakter")
     .optional(),
-  formVersionId: z.number().int().positive(),
-  namaLengkap: namaLengkapSchema,
-  nipp: nippSchema,
-  jabatan: jabatanSchema,
-  tempatKedudukan: tempatKedudukanSchema,
-  tandaTanganBase64: z.string().min(10, "Tanda tangan wajib diisi"),
-});
+  tandaTanganBase64: tandaTanganSchema,
+}).strict();
 
 export const updateStatementSchema = z.object({
   alasan: z
@@ -56,14 +61,13 @@ export const updateStatementSchema = z.object({
   nipp: nippSchema,
   jabatan: jabatanSchema,
   tempatKedudukan: tempatKedudukanSchema,
-  tandaTanganBase64: z.string().min(10, "Tanda tangan wajib diisi"),
+  tandaTanganBase64: tandaTanganSchema,
 });
 
 export const statementStatusSchema = z.enum([
   "DRAFT",
   "DIAJUKAN",
   "DISETUJUI_ATASAN",
-  "DISETUJUI_TI",
   "SELESAI",
   "DITOLAK",
 ]);

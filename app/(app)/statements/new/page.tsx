@@ -24,17 +24,33 @@ export default async function NewStatementPage() {
     !employee ||
     !employee.aktif ||
     !employee.businessArea.aktif ||
+    !employee.tempatKedudukan.trim() ||
     !formVersion;
+  const today = new Date();
+  const dateFormatter = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+  const dateParts = dateFormatter.formatToParts(today);
+  const todayParts = {
+    day: dateParts.find((part) => part.type === "day")?.value,
+    month: dateParts.find((part) => part.type === "month")?.value,
+    year: dateParts.find((part) => part.type === "year")?.value,
+  };
 
   return (
     <NewStatementForm
+      formattedToday={dateFormatter.format(today)}
+      statementDate={`${todayParts.day} bulan ${todayParts.month} tahun ${todayParts.year}`}
       employee={
         employee
           ? {
               namaLengkap: employee.namaLengkap,
               nipp: employee.nipp,
               jabatan: employee.jabatan,
-              tempatKedudukan: employee.businessArea.nama,
+              tempatKedudukan: employee.tempatKedudukan,
               businessArea: employee.businessArea.nama,
             }
           : null

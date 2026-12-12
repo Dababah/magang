@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { motion, useReducedMotion } from "motion/react";
 
 function Icon({
   name,
@@ -54,6 +55,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,7 +88,11 @@ export default function LoginPage() {
 
   return (
     <main className="login-shell">
-      <section className="login-form-panel">
+      <motion.section
+        className="login-form-panel"
+        initial={reduceMotion ? false : { opacity: 0, x: 24 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeOut" }}>
         <div className="login-inner">
           <div className="brand">
             <Image
@@ -116,9 +122,15 @@ export default function LoginPage() {
               <input
                 autoComplete="username"
                 id="nipp"
-                inputMode="numeric"
+                autoCapitalize="characters"
+                spellCheck={false}
                 onChange={(event) => setNipp(event.target.value)}
                 placeholder="Masukkan NIPP Anda"
+                inputMode="numeric"
+                pattern="[0-9]{5,12}"
+                minLength={5}
+                maxLength={12}
+                title="NIPP harus berupa 5-12 digit angka"
                 required
                 value={nipp}
               />
@@ -145,6 +157,8 @@ export default function LoginPage() {
               <button
                 type="button"
                 className="show-password"
+                aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                aria-pressed={showPassword}
                 onClick={() => setShowPassword((value) => !value)}>
                 {showPassword ? "Sembunyikan" : "Lihat"}
               </button>
@@ -170,65 +184,39 @@ export default function LoginPage() {
         <footer>
           © 2026 PT Kereta Api Indonesia (Persero) · Internal Use Only
         </footer>
-      </section>
-      <section className="login-art" aria-hidden="true">
+      </motion.section>
+      <motion.section
+        className="login-art"
+        aria-hidden="true"
+        initial={reduceMotion ? false : { opacity: 0, scale: 0.985 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.65, ease: "easeOut" }}>
         <div className="art-grid" />
         <div className="speed-line line-one" />
         <div className="speed-line line-two" />
         <div className="orb orb-one" />
         <div className="orb orb-two" />
-        <div className="logo-3d">
-          <div className="logo-depth depth-3">
-            <Image
-              src="/assets/kai-logo-official.png"
-              alt=""
-              width={400}
-              height={200}
-            />
-          </div>
-          <div className="logo-depth depth-2">
-            <Image
-              src="/assets/kai-logo-official.png"
-              alt=""
-              width={400}
-              height={200}
-            />
-          </div>
-          <div className="logo-depth depth-1">
-            <Image
-              src="/assets/kai-logo-official.png"
-              alt=""
-              width={400}
-              height={200}
-            />
-          </div>
-          <div className="logo-face">
-            <Image
-              src="/assets/kai-logo-official.png"
-              alt=""
-              width={400}
-              height={200}
-              priority
-            />
-          </div>
+        <div className="login-art-logo">
+          <Image
+            src="/assets/kai-logo-official.png"
+            alt=""
+            width={400}
+            height={200}
+            priority
+          />
         </div>
         <div className="art-message">
-          <span className="art-index">01 / DIGITAL WORKSPACE</span>
           <h2>
             Melayani dengan
             <br />
             <em>integritas.</em>
           </h2>
-          <p>
-            Satu portal terpadu untuk proses pengajuan yang transparan dan
-            akuntabel.
-          </p>
         </div>
         <div className="rail-track">
           <i />
           <i />
         </div>
-      </section>
+      </motion.section>
     </main>
   );
 }
