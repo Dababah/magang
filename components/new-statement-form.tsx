@@ -612,11 +612,6 @@ export function NewStatementForm({
 
             {statementId !== null && (
               <section className="success-page">
-                <header className="success-page-header">
-                  <div className="success-page-eyebrow">Buat pernyataan</div>
-                  <h1>Buat pernyataan</h1>
-                  <p>Periksa data dan isi formulir sesuai dokumen yang akan diterbitkan.</p>
-                </header>
                 <div className="success-card">
                   <div className="success-check-circle" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">

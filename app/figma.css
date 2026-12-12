@@ -1028,9 +1028,9 @@ button:disabled,
   font-size: 10px;
 }
 .page-content {
-  max-width: 1500px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 40px clamp(24px, 4vw, 55px) max(60px, env(safe-area-inset-bottom));
+  padding: 24px clamp(20px, 4vw, 48px) max(48px, env(safe-area-inset-bottom));
 }
 .welcome {
   display: flex;
@@ -1045,7 +1045,7 @@ button:disabled,
 .page-heading h1 {
   margin: 0;
   color: var(--navy);
-  font: 800 clamp(24px, 4.5vw, 37px)/1.15 "Manrope";
+  font: 800 clamp(22px, 4vw, 32px)/1.15 "Manrope";
   letter-spacing: -0.04em;
 }
 .welcome p,
@@ -1876,7 +1876,7 @@ button:disabled,
 }
 .data-page,
 .form-page {
-  max-width: 1500px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0;
 }
@@ -4046,7 +4046,7 @@ button:disabled,
 
 /* ===== Detail Document Page ===== */
 .detail-header-card {
-  padding: 24px;
+  padding: 16px 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
@@ -4084,7 +4084,7 @@ button:disabled,
 .detail-header-title {
   margin: 0 0 8px;
   color: #0F2544;
-  font: 800 24px/1.2 "Manrope", sans-serif;
+  font: 800 22px/1.2 "Manrope", sans-serif;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -4098,9 +4098,9 @@ button:disabled,
 
 .detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
-  gap: 18px;
-  margin-top: 18px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+  gap: 16px;
+  margin-top: 16px;
   align-items: start;
 }
 
@@ -4108,16 +4108,16 @@ button:disabled,
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 24px;
+  padding: 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
 }
 
 .detail-panel h2 {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   color: #0F2544;
-  font: 800 13px "Manrope", sans-serif;
+  font: 800 12px "Manrope", sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -4135,8 +4135,8 @@ button:disabled,
 .detail-list > div {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 8px 12px;
   background: #fff;
 }
 
@@ -4357,6 +4357,12 @@ button:disabled,
   outline-offset: 2px;
 }
 
+.detail-icon-btn.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
 /* ===== Success Confirmation Page ===== */
 .success-page {
   max-width: 720px;
@@ -4402,7 +4408,7 @@ button:disabled,
 }
 
 .success-card {
-  padding: 40px;
+  padding: 24px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: #fff;
@@ -4461,7 +4467,7 @@ button:disabled,
   display: flex;
   gap: 10px;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .success-btn {
@@ -5169,21 +5175,21 @@ button:disabled,
 
 .new-statement-page {
   min-height: 100vh;
-  padding: 24px clamp(16px, 4vw, 48px) 32px;
+  padding: 20px clamp(16px, 4vw, 40px) 24px;
   color: #242735;
   background: #f3f5f8;
 }
 .new-statement-topbar,
 .new-statement-content {
-  width: min(100%, 1100px);
+  width: min(100%, 1040px);
   margin: 0 auto;
 }
 .new-statement-topbar {
-  min-height: 50px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 30px;
+  margin-bottom: 20px;
 }
 .new-statement-brand img {
   display: block;
@@ -5217,17 +5223,18 @@ button:disabled,
   font-weight: 700;
 }
 .new-statement-heading {
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 .new-statement-heading h1 {
   margin: 0;
   color: var(--navy);
-  font: 800 29px/1.2 "Manrope", sans-serif;
+  font: 800 26px/1.2 "Manrope", sans-serif;
 }
 .new-statement-heading p {
   margin: 6px 0 0;
   color: #777b89;
   font-size: 13px;
+  line-height: 1.5;
 }
 .new-statement-form {
   display: grid;
