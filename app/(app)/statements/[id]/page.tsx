@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getStatementActionPermissions } from "@/lib/auth/statement-permissions";
 import { formatJakartaDate } from "@/lib/jakarta-time";
-import { BackToDashboard, PageHeading } from "@/components/statement-list";
+import { BackToDashboard } from "@/components/statement-list";
 import { StatementActions } from "@/components/statement-actions";
 
 export const instant = false;
@@ -14,14 +14,6 @@ const statusLabels: Record<string, string> = {
   DISETUJUI_ATASAN: "Menunggu verifikasi TI",
   SELESAI: "Selesai",
   DITOLAK: "Ditolak",
-};
-
-const statusTones: Record<string, string> = {
-  DRAFT: "red",
-  DIAJUKAN: "amber",
-  DISETUJUI_ATASAN: "blue",
-  SELESAI: "green",
-  DITOLAK: "red",
 };
 
 export default async function StatementDetailPage({
@@ -75,11 +67,13 @@ export default async function StatementDetailPage({
   return (
     <div className="data-page">
       <BackToDashboard />
-      <PageHeading
-        eyebrow="DETAIL DOKUMEN"
-        title={label}
-        description={`${statement.pekerja.namaLengkap} · ${statement.pekerja.businessArea.nama}`}
-      />
+      <section className="detail-header-card">
+        <div className="detail-header-eyebrow">DETAIL DOKUMEN</div>
+        <h1 className="detail-header-title">{label}</h1>
+        <p className="detail-header-subtitle">
+          {statement.pekerja.namaLengkap} · {statement.pekerja.businessArea.nama}
+        </p>
+      </section>
 
       <section className="detail-grid">
         <article className="detail-panel detail-panel-wide">
@@ -88,9 +82,8 @@ export default async function StatementDetailPage({
             <div>
               <dt>Status</dt>
               <dd>
-                <span
-                  className={`status ${statusTones[statement.status] ?? "amber"}`}>
-                  <i />
+                <span className="status-pill pending">
+                  <span className="dot" aria-hidden="true" />
                   {statusLabels[statement.status] ?? statement.status}
                 </span>
               </dd>
@@ -150,7 +143,9 @@ export default async function StatementDetailPage({
           </dl>
 
           <h2>Alasan pernyataan</h2>
-          <p className="detail-reason">{statement.alasan}</p>
+          <div className="reason-card">
+            <p>{statement.alasan ?? "Belum ada alasan tercatat"}</p>
+          </div>
         </article>
 
         <aside className="detail-panel detail-panel-actions">
@@ -160,21 +155,18 @@ export default async function StatementDetailPage({
               {statement.approvals.map((approval) => (
                 <li key={approval.id}>
                   <span
-                    className={`detail-timeline-dot ${
-                      approval.keputusan === "SETUJU"
-                        ? "is-approved"
-                        : "is-rejected"
-                    }`}
+                    className={`detail-timeline-dot ${approval.keputusan === "SETUJU" ? "is-active" : approval.keputusan === "TOLAK" ? "is-rejected" : ""}`}
                   />
                   <div>
                     <strong>
                       {approval.keputusan === "SETUJU"
-                        ? "Disetujui"
-                        : "Ditolak"}{" "}
-                      · Tahap {approval.tahap}
+                        ? "Menunggu persetujuan atasan"
+                        : approval.keputusan === "TOLAK"
+                          ? "Ditolak"
+                          : "Verifikasi TI"}
                     </strong>
                     <span className="tabular">
-                      {approval.approver.namaLengkap} ·{" "}
+                      {approval.approver?.namaLengkap ?? "-"} ·{" "}
                       {formatJakartaDate(approval.waktu, {
                         dateStyle: "medium",
                         timeStyle: "short",
@@ -204,22 +196,24 @@ export default async function StatementDetailPage({
                 </li>
               </ol>
               <p className="approval-waiting-note">
-                Pernyataan masih dalam tahap pertama. Anda akan
-                diberitahu setelah atasan meninjaunya.
+                Pernyataan masih dalam tahap pertama. Anda akan diberitahu setelah atasan meninjaunya.
               </p>
             </div>
           )}
 
-          <div className="detail-actions">
-            <StatementActions
-              statementId={statement.id}
-              label={label}
-              permissions={permissions}
-              context="detail"
-            />
+          <div className="detail-callout">
+            <span className="info-icon" aria-hidden="true">i</span>
+            <span>
+              Pernyataan ini sedang dalam tahap persetujuan. Status akan diperbarui setelah atasan meninjau.
+            </span>
           </div>
 
-
+          <StatementActions
+            statementId={statement.id}
+            label={label}
+            permissions={permissions}
+            context="detail"
+          />
         </aside>
       </section>
     </div>

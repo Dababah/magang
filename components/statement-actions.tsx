@@ -83,6 +83,46 @@ export function StatementActions({
         </button>
       )}
 
+      {context === "detail" && (
+        <>
+          <button
+            className="detail-icon-btn edit"
+            aria-label="Ubah pernyataan"
+            title="Ubah pernyataan"
+            type="button"
+            disabled={!permissions.canEdit}
+            style={!permissions.canEdit ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
+            <Icon name="edit" size={17} />
+          </button>
+          <a
+            className="detail-icon-btn download"
+            aria-label="Unduh PDF pernyataan"
+            title="Unduh PDF pernyataan"
+            href={permissions.canDownload ? `/api/statements/${statementId}/pdf` : undefined}
+            onClick={!permissions.canDownload ? (e) => e.preventDefault() : undefined}
+            style={!permissions.canDownload ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
+            <Icon name="download" size={17} />
+          </a>
+          <button
+            className="detail-icon-btn preview"
+            aria-label="Preview pernyataan"
+            title="Preview pernyataan"
+            type="button"
+            onClick={() => window.open(`/api/statements/${statementId}/pdf`, "_blank")}>
+            <Icon name="eye" size={17} />
+          </button>
+          <button
+            className="detail-icon-btn delete"
+            aria-label="Hapus pernyataan"
+            title="Hapus pernyataan"
+            type="button"
+            disabled={!permissions.canDelete}
+            style={!permissions.canDelete ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
+            <Icon name="trash" size={17} />
+          </button>
+        </>
+      )}
+
       {confirming && (
         <div
           className="action-confirm-backdrop"

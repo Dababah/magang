@@ -504,34 +504,31 @@ export function NewStatementForm({
                       peraturan perundangan yang berlaku.
                     </p>
 
-                    <div className="statement-paper-reason">
-                      <div
-                        className={`statement-floating-field statement-floating-field--textarea ${alasan ? "has-value" : ""}`}>
-                        <textarea
-                          id="alasan"
-                          maxLength={5000}
-                          minLength={10}
-                          onChange={(event) => setAlasan(event.target.value)}
-                          placeholder=" "
-                          required
-                          rows={6}
-                          value={alasan}
-                        />
+                    <div className="reason-input-group">
+                      <div className="reason-input-label">
                         <label htmlFor="alasan">Alasan pernyataan</label>
+                        <span className="reason-input-required">*</span>
                       </div>
-                      <div className="statement-paper-reason-meta">
-                        <small>Alasan ini dicetak pada dokumen PDF.</small>
-                        <span aria-live="polite">
-                          {alasan.length.toLocaleString("id-ID")} / 5.000
-                          karakter
+                      <textarea
+                        id="alasan"
+                        className="reason-textarea"
+                        maxLength={5000}
+                        minLength={10}
+                        onChange={(event) => setAlasan(event.target.value)}
+                        placeholder=" "
+                        required
+                        rows={6}
+                        value={alasan}
+                      />
+                      <div className="reason-meta">
+                        <div className="reason-hint">
+                          <span className="doc-icon" aria-hidden="true">📄</span>
+                          <span>Alasan ini dicetak pada dokumen PDF.</span>
+                        </div>
+                        <span className={`reason-counter ${alasan.length > 4500 ? "warn" : ""}`}>
+                          {alasan.length.toLocaleString("id-ID")} / 5.000 karakter
                         </span>
                       </div>
-                      <progress
-                        className="statement-paper-reason-progress"
-                        aria-label="Jumlah karakter alasan"
-                        max={5000}
-                        value={alasan.length}
-                      />
                     </div>
 
                     <p className="statement-paper-closing">
@@ -614,35 +611,41 @@ export function NewStatementForm({
             )}
 
             {statementId !== null && (
-              <section className="new-statement-success">
-                <div className="success-badge">
-                  <span aria-hidden="true">✓</span>
-                </div>
-                <h2>Pernyataan berhasil dibuat</h2>
-                <p>
-                  Pengajuan telah dikirim untuk persetujuan dengan tanda tangan
-                  online.
-                </p>
-                <p className="success-ref">
-                  No. Ref: <strong>{statementNoRef}</strong>
-                </p>
-                <div className="new-statement-success-actions">
-                  <button
-                    className="secondary-button"
-                    disabled={checkingStatement}
-                    type="button"
-                    onClick={() => void handleCreateAnother()}>
-                    {checkingStatement ? "Memeriksa status..." : "Buat pengajuan baru"}
-                  </button>
-                  <button
-                    className="primary-button"
-                    type="button"
-                    onClick={() => {
-                      router.push("/statements?success=1");
-                      router.refresh();
-                    }}>
-                    Lihat pengajuan
-                  </button>
+              <section className="success-page">
+                <header className="success-page-header">
+                  <div className="success-page-eyebrow">Buat pernyataan</div>
+                  <h1>Buat pernyataan</h1>
+                  <p>Periksa data dan isi formulir sesuai dokumen yang akan diterbitkan.</p>
+                </header>
+                <div className="success-card">
+                  <div className="success-check-circle" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </div>
+                  <h2>Pernyataan berhasil dibuat</h2>
+                  <p>Pengajuan telah dikirim untuk persetujuan dengan tanda tangan online.</p>
+                  <div className="success-ref">
+                    No. Ref: <strong className="tabular">{statementNoRef}</strong>
+                  </div>
+                  <div className="success-actions">
+                    <button
+                      className="success-btn"
+                      disabled={checkingStatement}
+                      type="button"
+                      onClick={() => void handleCreateAnother()}>
+                      {checkingStatement ? "Memeriksa status..." : "Buat pengajuan baru"}
+                    </button>
+                    <button
+                      className="success-btn primary"
+                      type="button"
+                      onClick={() => {
+                        router.push("/statements?success=1");
+                        router.refresh();
+                      }}>
+                      Lihat pengajuan
+                    </button>
+                  </div>
                 </div>
               </section>
             )}
