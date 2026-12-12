@@ -59,7 +59,11 @@ export function ApprovalQueue({ items, role }: { items: ApprovalItem[]; role: st
   if (!items.length) {
     return (
       <div className="list-empty">
-        Tidak ada pengajuan yang menunggu persetujuan Anda.
+        {role === "ADMIN_TI"
+          ? "Tidak ada pengajuan yang menunggu verifikasi TI."
+          : role === "ATASAN"
+            ? "Tidak ada pengajuan yang menunggu persetujuan Anda."
+            : "Tidak ada pengajuan yang menunggu tindakan Anda."}
       </div>
     );
   }
@@ -69,6 +73,9 @@ export function ApprovalQueue({ items, role }: { items: ApprovalItem[]; role: st
       {items.map((item) => {
         const isPending = pendingId === item.id;
         const stage = item.status === "DIAJUKAN" ? "Tahap atasan" : "Tahap TI";
+        const confirmLabel = role === "ADMIN_TI" ? "Verifikasi" : "Setujui";
+
+        return (
           <article className="approval-card" key={item.id}>
             <header className="approval-card-header">
               <div>
@@ -128,7 +135,7 @@ export function ApprovalQueue({ items, role }: { items: ApprovalItem[]; role: st
                   disabled={isPending}
                   onClick={() => void decide(item, "SETUJU")}
                   type="button">
-                  {isPending ? "Menyimpan..." : "Setujui"}
+                  {isPending ? "Menyimpan..." : confirmLabel}
                 </button>
               </div>
             </div>
