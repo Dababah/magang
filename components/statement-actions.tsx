@@ -48,7 +48,10 @@ export function StatementActions({
   }
 
   return (
-    <div className="statement-actions">
+    <div
+      className={
+        context === "detail" ? "detail-icon-row" : "statement-actions"
+      }>
       {context === "list" && permissions.canView && (
         <Link
           className="statement-action-icon"
@@ -59,7 +62,7 @@ export function StatementActions({
         </Link>
       )}
 
-      {permissions.canDownload && (
+      {context === "list" && permissions.canDownload && (
         <a
           className="statement-action-icon"
           href={`/api/statements/${statementId}/pdf`}
@@ -69,7 +72,7 @@ export function StatementActions({
         </a>
       )}
 
-      {permissions.canDelete && (
+      {context === "list" && permissions.canDelete && (
         <button
           className="statement-action-icon is-danger"
           type="button"
@@ -85,41 +88,83 @@ export function StatementActions({
 
       {context === "detail" && (
         <>
-          <button
-            className="detail-icon-btn edit"
-            aria-label="Ubah pernyataan"
-            title="Ubah pernyataan"
-            type="button"
-            disabled={!permissions.canEdit}
-            style={!permissions.canEdit ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
-            <Icon name="edit" size={17} />
-          </button>
-          <a
-            className="detail-icon-btn download"
-            aria-label="Unduh PDF pernyataan"
-            title="Unduh PDF pernyataan"
-            href={permissions.canDownload ? `/api/statements/${statementId}/pdf` : undefined}
-            onClick={!permissions.canDownload ? (e) => e.preventDefault() : undefined}
-            style={!permissions.canDownload ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
-            <Icon name="download" size={17} />
-          </a>
-          <button
-            className="detail-icon-btn preview"
-            aria-label="Preview pernyataan"
-            title="Preview pernyataan"
-            type="button"
-            onClick={() => window.open(`/api/statements/${statementId}/pdf`, "_blank")}>
-            <Icon name="eye" size={17} />
-          </button>
-          <button
-            className="detail-icon-btn delete"
-            aria-label="Hapus pernyataan"
-            title="Hapus pernyataan"
-            type="button"
-            disabled={!permissions.canDelete}
-            style={!permissions.canDelete ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
-            <Icon name="trash" size={17} />
-          </button>
+          {permissions.canEdit ? (
+            <Link
+              className="detail-icon-btn edit"
+              href={`/statements/${statementId}/edit`}
+              aria-label="Ubah pernyataan"
+              title="Ubah pernyataan">
+              <Icon name="edit" size={17} />
+            </Link>
+          ) : (
+            <span
+              className="detail-icon-btn edit is-disabled"
+              role="img"
+              aria-label="Ubah pernyataan (tidak tersedia)"
+              title="Ubah pernyataan (tidak tersedia)">
+              <Icon name="edit" size={17} />
+            </span>
+          )}
+
+          {permissions.canDownload ? (
+            <a
+              className="detail-icon-btn download"
+              href={`/api/statements/${statementId}/pdf`}
+              aria-label={`Unduh PDF ${label}`}
+              title="Unduh PDF pernyataan">
+              <Icon name="download" size={17} />
+            </a>
+          ) : (
+            <span
+              className="detail-icon-btn download is-disabled"
+              role="img"
+              aria-label="Unduh PDF (tidak tersedia)"
+              title="Unduh PDF (tidak tersedia)">
+              <Icon name="download" size={17} />
+            </span>
+          )}
+
+          {permissions.canDownload ? (
+            <a
+              className="detail-icon-btn preview"
+              href={`/api/statements/${statementId}/pdf`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Pratinjau PDF ${label}`}
+              title="Pratinjau pernyataan">
+              <Icon name="eye" size={17} />
+            </a>
+          ) : (
+            <span
+              className="detail-icon-btn preview is-disabled"
+              role="img"
+              aria-label="Pratinjau (tidak tersedia)"
+              title="Pratinjau (tidak tersedia)">
+              <Icon name="eye" size={17} />
+            </span>
+          )}
+
+          {permissions.canDelete ? (
+            <button
+              className="detail-icon-btn delete"
+              aria-label={`Hapus ${label}`}
+              title="Hapus pernyataan"
+              type="button"
+              onClick={() => {
+                setError("");
+                setConfirming(true);
+              }}>
+              <Icon name="trash" size={17} />
+            </button>
+          ) : (
+            <span
+              className="detail-icon-btn delete is-disabled"
+              role="img"
+              aria-label="Hapus (tidak tersedia)"
+              title="Hapus (tidak tersedia)">
+              <Icon name="trash" size={17} />
+            </span>
+          )}
         </>
       )}
 
