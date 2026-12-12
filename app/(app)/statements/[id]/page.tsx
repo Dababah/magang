@@ -80,13 +80,6 @@ export default async function StatementDetailPage({
         eyebrow="DETAIL DOKUMEN"
         title={label}
         description={`${statement.pekerja.namaLengkap} · ${statement.pekerja.businessArea.nama}`}
-        action={
-          <StatementActions
-            statementId={statement.id}
-            label={label}
-            permissions={permissions}
-          />
-        }
       />
 
       <section className="detail-grid">
@@ -217,6 +210,15 @@ export default async function StatementDetailPage({
               </p>
             </div>
           )}
+
+          <div className="detail-actions">
+            <StatementActions
+              statementId={statement.id}
+              label={label}
+              permissions={permissions}
+              context="detail"
+            />
+          </div>
 
 
         </aside>
