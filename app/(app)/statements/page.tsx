@@ -158,7 +158,7 @@ export default async function StatementsPage({
             href={{ pathname: "/statements", query: pendingTabQuery }}
             className={`tab-item ${tab === "pending" ? "active" : ""}`}
             aria-current={tab === "pending" ? "page" : undefined}>
-            Menunggu Verifikasi ({pendingTotal})
+            Menunggu {user.role === "ADMIN_TI" ? "Verifikasi TI" : "Persetujuan"} ({pendingTotal})
           </Link>
           <Link
             href={{ pathname: "/statements", query: { ...filterQuery, tab: "all", page: "1" } }}
@@ -172,6 +172,7 @@ export default async function StatementsPage({
       <section className="page-section">
         {user.role !== "PEKERJA" && tab === "pending" ? (
           <ApprovalQueue
+            role={user.role}
             items={pendingStatements.map((statement) => ({
               id: statement.id,
               noRef: statement.noRef,
