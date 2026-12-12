@@ -3295,6 +3295,19 @@ button:disabled,
   gap: 16px;
 }
 
+.detail-panel-actions .detail-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.detail-panel-actions .statement-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .detail-panel-actions h2 {
   margin-top: 0;
 }
