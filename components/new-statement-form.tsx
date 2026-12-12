@@ -102,9 +102,9 @@ export function NewStatementForm({
 }) {
   const router = useRouter();
   const [alasan, setAlasan] = useState("");
-  const namaLengkap = employee?.namaLengkap ?? "";
-  const nipp = employee?.nipp ?? "";
-  const jabatan = employee?.jabatan ?? "";
+  const [namaLengkap, setNamaLengkap] = useState(employee?.namaLengkap ?? "");
+  const [nipp, setNipp] = useState(employee?.nipp ?? "");
+  const [jabatan, setJabatan] = useState(employee?.jabatan ?? "");
   const masterTempatKedudukan = employee?.tempatKedudukan.trim() ?? "";
   const employeeBusinessArea = employee?.businessArea.trim() ?? "";
   const initialWorkArea =
@@ -385,6 +385,11 @@ export function NewStatementForm({
                               required
                               title={field.title}
                               value={field.value}
+                              onChange={(event) => {
+                                if (field.id === "namaLengkap") setNamaLengkap(event.target.value);
+                                if (field.id === "nipp") setNipp(event.target.value);
+                                if (field.id === "jabatan") setJabatan(event.target.value);
+                              }}
                             />
                             <label htmlFor={field.id}>{field.label}</label>
                           </div>
